@@ -130,6 +130,26 @@ class CatalogoCalendarioTest {
                 Duration.ofMinutes(30)).isEmpty());
     }
 
+    @Test void duracaoDeServicoExigeMinutosExatos() {
+        Duration fracionaria = Duration.ofMinutes(30).plusMillis(500);
+        assertThrows(IllegalArgumentException.class,
+                () -> new Servico("c", "Corte", fracionaria, 100));
+        assertEquals(480, new Servico("diaria", "Diária", Duration.ofHours(8), 0).minutos());
+    }
+
+    @Test void duracaoEPassoDoCalendarioExigemMinutosExatos() {
+        CalendarioTrabalho calendario = new CalendarioTrabalho();
+        calendario.definirDiasUteis(LocalTime.of(9, 0), LocalTime.of(10, 0));
+        Duration meiaHora = Duration.ofMinutes(30);
+        Duration fracionaria = meiaHora.plusMillis(500);
+        assertThrows(IllegalArgumentException.class,
+                () -> calendario.gerarCandidatos(SEGUNDA, fracionaria, meiaHora));
+        assertThrows(IllegalArgumentException.class,
+                () -> calendario.gerarCandidatos(SEGUNDA, meiaHora, fracionaria));
+        assertEquals(List.of(intervalo(9, 0, 9, 30), intervalo(9, 30, 10, 0)),
+                calendario.gerarCandidatos(SEGUNDA, meiaHora, meiaHora));
+    }
+
     private static Intervalo intervalo(int horaInicio, int minutoInicio, int horaFim, int minutoFim) {
         return new Intervalo(SEGUNDA.atTime(horaInicio, minutoInicio),
                 SEGUNDA.atTime(horaFim, minutoFim));
