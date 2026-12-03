@@ -147,7 +147,7 @@ public final class CalendarioTrabalho {
     private static void validarDuracao(Duration duracao, String nome) {
         Objects.requireNonNull(duracao, nome);
         if (duracao.isNegative() || duracao.isZero() || duracao.compareTo(Duration.ofHours(24)) > 0
-                || duracao.getSeconds() % 60 != 0) {
+                || duracao.getSeconds() % 60 != 0 || duracao.getNano() != 0) {
             throw new IllegalArgumentException(nome + " deve ter minutos inteiros entre 1 e 1440");
         }
     }

@@ -16,7 +16,7 @@ public record Servico(String codigo, String nome, Duration duracao, long precoCe
             throw new IllegalArgumentException("nome deve ter entre 1 e 120 caracteres");
         }
         if (duracao.isZero() || duracao.isNegative() || duracao.compareTo(Duration.ofHours(8)) > 0
-                || duracao.toMinutes() * 60 != duracao.getSeconds()) {
+                || duracao.getSeconds() % 60 != 0 || duracao.getNano() != 0) {
             throw new IllegalArgumentException("duracao deve ter minutos inteiros entre 1 e 480");
         }
         if (precoCentavos < 0) {
