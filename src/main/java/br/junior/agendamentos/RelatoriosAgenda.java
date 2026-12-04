@@ -1,7 +1,9 @@
 package br.junior.agendamentos;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -13,6 +15,8 @@ import java.util.Objects;
 /** Relatórios imutáveis e exportação de agenda para planilhas e calendários. */
 public final class RelatoriosAgenda {
     private static final DateTimeFormatter ICS = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss");
+    private static final DateTimeFormatter ICS_UTC =
+            DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC);
     private static final String CSV_HEADER =
             "id,profissional,servico,cliente,inicio,fim,preco_centavos,estado";
 
@@ -92,8 +96,13 @@ public final class RelatoriosAgenda {
      * os horários no fuso configurado externamente; não inventamos deslocamento UTC.
      */
     public static String ics(List<AgendaProfissionais.Reserva> reservas, String nomeCalendario) {
+        return ics(reservas, nomeCalendario, Instant.now());
+    }
+
+    static String ics(List<AgendaProfissionais.Reserva> reservas, String nomeCalendario, Instant emitidoEm) {
         Objects.requireNonNull(reservas, "reservas");
         Objects.requireNonNull(nomeCalendario, "nomeCalendario");
+        String carimboEmissao = ICS_UTC.format(Objects.requireNonNull(emitidoEm, "emitidoEm"));
         StringBuilder saida = new StringBuilder();
         saida.append("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Agenda Servicos//PT-BR\r\n");
         saida.append("CALSCALE:GREGORIAN\r\nX-WR-CALNAME:")
@@ -104,6 +113,7 @@ public final class RelatoriosAgenda {
             }
             saida.append("BEGIN:VEVENT\r\n")
                     .append("UID:").append(escaparIcs(reserva.id())).append("@agenda-servicos\r\n")
+                    .append("DTSTAMP:").append(carimboEmissao).append("\r\n")
                     .append("DTSTART:").append(formatar(reserva.horario().inicio())).append("\r\n")
                     .append("DTEND:").append(formatar(reserva.horario().fim())).append("\r\n")
                     .append("SUMMARY:").append(escaparIcs(reserva.codigoServico())).append("\r\n")

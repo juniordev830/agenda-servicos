@@ -3,6 +3,7 @@ package br.junior.agendamentos;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -62,12 +63,24 @@ class RelatoriosAgendaTest {
         String ics = RelatoriosAgenda.ics(List.of(uma, cancelada), "Agenda, Profissionais");
         assertTrue(ics.startsWith("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"));
         assertTrue(ics.contains("X-WR-CALNAME:Agenda\\, Profissionais"));
-        assertTrue(ics.contains("DTSTART:20261109T090000"));
+        assertEquals(1, ics.lines().filter(linha -> linha.matches("DTSTAMP:[0-9]{8}T[0-9]{6}Z")).count());
+        assertTrue(ics.contains("DTSTART:20261109T090000\r\n"));
         assertTrue(ics.contains("DTEND:20261109T093000"));
         assertTrue(ics.contains("Maria\\,Silva\\;Teste\\nNova"));
         assertTrue(ics.contains("UID:1@agenda-servicos"));
         assertFalse(ics.contains("UID:2@agenda-servicos"));
         assertTrue(ics.endsWith("END:VCALENDAR\r\n"));
+    }
+
+    @Test void calendarioRegistraMesmoInstanteUtcPorEventoSemAlterarHorariosLocais() {
+        var uma = reserva("1", "ana", "Maria", 9, 2500, AgendaProfissionais.Estado.CONFIRMADA);
+        var duas = reserva("2", "bia", "João", 10, 2500, AgendaProfissionais.Estado.CONFIRMADA);
+        var carimbo = Instant.parse("2026-11-09T01:02:03.123Z");
+        var agenda = RelatoriosAgenda.ics(List.of(uma, duas), "Teste", carimbo);
+        assertEquals(List.of("DTSTAMP:20261109T010203Z", "DTSTAMP:20261109T010203Z"),
+                agenda.lines().filter(linha -> linha.startsWith("DTSTAMP:")).toList());
+        assertEquals(List.of("DTSTART:20261109T090000", "DTSTART:20261109T100000"),
+                agenda.lines().filter(linha -> linha.startsWith("DTSTART:")).toList());
     }
 
     @Test void proximasOrdenaLimitaEIgnoraCanceladas() {
