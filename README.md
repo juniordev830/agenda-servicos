@@ -45,6 +45,33 @@ Inclui reservas que atravessam a meia-noite, respeitando intervalos `[início, f
 var reservas = agenda.listarPorDia(LocalDate.of(2026, 11, 3));
 ```
 
+## Webhook local de confirmação
+
+A biblioteca pode enviar uma confirmação **explicitamente** para um receptor
+de demonstração na mesma máquina. Criar, cancelar ou reagendar uma reserva
+continua sem fazer chamadas HTTP. O envio não inclui nome, preço, contato
+ou horário. Para experimentar sem configurar outro serviço, rode
+`mvn -B -Dtest=WebhookAgendaLocalTest test`: o teste inicia um receptor
+real em loopback, autentica o pedido e demonstra a deduplicação.
+
+Em uma integração **local de teste**, passe a porta do receptor em
+`127.0.0.1` e o mesmo token aleatório que ele espera receber. O token
+deve ser base64url sem padding, entre 32 e 128 caracteres, e não deve
+ser salvo no repositório. O caminho é fixo: `/webhooks/agenda`.
+
+```java
+var emissor = new WebhookAgendaLocal(portaDoReceptor, System.getenv("AGENDA_WEBHOOK_TOKEN"));
+var eventoId = java.util.UUID.randomUUID();
+int statusHttp = emissor.enviarConfirmacao(reserva, eventoId);
+```
+
+Use o mesmo UUID e a mesma reserva para reenviar a mesma confirmação.
+O receptor é responsável por deduplicar a chave `Idempotency-Key`.
+O emissor não agenda retentativas, não segue redirecionamentos e não
+desfaz a reserva em caso de falha. É um piloto local com dados fictícios,
+não uma integração de produção. Veja a
+[especificação](docs/specs/001-webhook-local.md).
+
 ## Testes e CI
 
 ```sh
@@ -55,7 +82,7 @@ O projeto usa JUnit 5 e GitHub Actions. Os testes cobrem validações, conflitos
 
 ## Limites e decisões
 
-1. A aplicação **não** persiste reservas nem expõe endpoints HTTP. Os dados existem apenas durante a execução do processo.
+1. A biblioteca **não** persiste reservas nem expõe endpoints HTTP. Os dados existem apenas durante a execução do processo.
 2. Os calendários e reservas usam `LocalDateTime`; o sistema consumidor deve definir e documentar seu fuso horário. O arquivo ICS mantém início e fim da reserva em horário local. O carimbo de emissão (`DTSTAMP`) de cada evento usa UTC, conforme a [RFC 5545](https://www.rfc-editor.org/rfc/rfc5545#section-3.8.7.2).
 3. O controle de concorrência é sincronizado em cada instância de `AgendaProfissionais`; não substitui transações de banco de dados entre processos.
 4. Alterar um serviço não modifica preço ou duração de reservas já registradas. Bloqueios adicionados depois de reservas existentes não cancelam automaticamente esses agendamentos.
