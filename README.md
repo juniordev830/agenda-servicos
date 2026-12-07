@@ -38,11 +38,21 @@ Imports necessários: `br.junior.agendamentos.*`, `java.time.*`.
 
 ## Consulta de agenda por dia
 
-`listarPorDia(LocalDate)` devolve um snapshot imutável ordenado por início.
+No `AgendaService` original, `listarPorDia(LocalDate)` devolve um snapshot imutável ordenado por início.
 Inclui reservas que atravessam a meia-noite, respeitando intervalos `[início, fim)`.
 
 ```java
-var reservas = agenda.listarPorDia(LocalDate.of(2026, 11, 3));
+var agendaSimples = new AgendaService();
+var reservas = agendaSimples.listarPorDia(LocalDate.of(2026, 11, 3));
+```
+
+Na agenda multiprofissional, use `noDia(profissional, dia)` para consultar
+apenas um profissional. A lista segue a ordem de início e inclui cancelamentos
+para preservar o histórico; `noDia(dia)` continua consultando todos.
+Veja os [critérios da consulta por profissional](docs/specs/002-agenda-dia-profissional.md).
+
+```java
+var reservasDoProfissional = agenda.noDia("profissional-1", LocalDate.of(2026, 11, 9));
 ```
 
 ## Webhook local de confirmação

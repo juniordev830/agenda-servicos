@@ -165,6 +165,17 @@ public final class AgendaProfissionais {
         return filtrar(r -> r.horario().inicio().toLocalDate().equals(dia));
     }
 
+    /**
+     * Retorna as reservas de um profissional que começam no dia, inclusive as canceladas.
+     * A lista é um snapshot imutável ordenado por horário e ID.
+     */
+    public synchronized List<Reserva> noDia(String profissional, LocalDate dia) {
+        calendario(profissional);
+        Objects.requireNonNull(dia, "dia");
+        return filtrar(r -> r.profissional().equals(profissional)
+                && r.horario().inicio().toLocalDate().equals(dia));
+    }
+
     public synchronized List<Intervalo> horariosLivres(String profissional, String codigoServico,
                                                         LocalDate dia, Duration passo) {
         Servico servico = catalogo.obter(codigoServico);
