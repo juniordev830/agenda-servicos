@@ -17,6 +17,7 @@ public final class RelatoriosAgenda {
     private static final DateTimeFormatter ICS = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss");
     private static final DateTimeFormatter ICS_UTC =
             DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC);
+    private static final int MAX_ICS_BYTES_POR_LINHA = 75;
     private static final String CSV_HEADER =
             "id,profissional,servico,cliente,inicio,fim,preco_centavos,estado";
 
@@ -105,23 +106,40 @@ public final class RelatoriosAgenda {
         String carimboEmissao = ICS_UTC.format(Objects.requireNonNull(emitidoEm, "emitidoEm"));
         StringBuilder saida = new StringBuilder();
         saida.append("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Agenda Servicos//PT-BR\r\n");
-        saida.append("CALSCALE:GREGORIAN\r\nX-WR-CALNAME:")
-                .append(escaparIcs(nomeCalendario)).append("\r\n");
+        saida.append("CALSCALE:GREGORIAN\r\n");
+        linhaIcs(saida, "X-WR-CALNAME:" + escaparIcs(nomeCalendario));
         for (AgendaProfissionais.Reserva reserva : reservas) {
             if (!reserva.ativa()) {
                 continue;
             }
-            saida.append("BEGIN:VEVENT\r\n")
-                    .append("UID:").append(escaparIcs(reserva.id())).append("@agenda-servicos\r\n")
-                    .append("DTSTAMP:").append(carimboEmissao).append("\r\n")
-                    .append("DTSTART:").append(formatar(reserva.horario().inicio())).append("\r\n")
-                    .append("DTEND:").append(formatar(reserva.horario().fim())).append("\r\n")
-                    .append("SUMMARY:").append(escaparIcs(reserva.codigoServico())).append("\r\n")
-                    .append("DESCRIPTION:").append(escaparIcs("Cliente: " + reserva.cliente()
-                            + " | Profissional: " + reserva.profissional())).append("\r\n")
-                    .append("END:VEVENT\r\n");
+            saida.append("BEGIN:VEVENT\r\n");
+            linhaIcs(saida, "UID:" + escaparIcs(reserva.id()) + "@agenda-servicos");
+            linhaIcs(saida, "DTSTAMP:" + carimboEmissao);
+            linhaIcs(saida, "DTSTART:" + formatar(reserva.horario().inicio()));
+            linhaIcs(saida, "DTEND:" + formatar(reserva.horario().fim()));
+            linhaIcs(saida, "SUMMARY:" + escaparIcs(reserva.codigoServico()));
+            linhaIcs(saida, "DESCRIPTION:" + escaparIcs("Cliente: " + reserva.cliente()
+                    + " | Profissional: " + reserva.profissional()));
+            saida.append("END:VEVENT\r\n");
         }
         return saida.append("END:VCALENDAR\r\n").toString();
+    }
+
+    /** RFC 5545, seção 3.1: dobra entre caracteres, contando bytes UTF-8. */
+    private static void linhaIcs(StringBuilder saida, String linha) {
+        int bytes = 0;
+        for (int i = 0; i < linha.length();) {
+            int ponto = linha.codePointAt(i);
+            int tamanho = ponto <= 0x7f ? 1 : ponto <= 0x7ff ? 2 : ponto <= 0xffff ? 3 : 4;
+            if (bytes + tamanho > MAX_ICS_BYTES_POR_LINHA) {
+                saida.append("\r\n ");
+                bytes = 1; // O espaço da continuação também ocupa um byte.
+            }
+            saida.appendCodePoint(ponto);
+            bytes += tamanho;
+            i += Character.charCount(ponto);
+        }
+        saida.append("\r\n");
     }
 
     private static String formatar(LocalDateTime data) {

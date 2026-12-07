@@ -2,6 +2,7 @@ package br.junior.agendamentos;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -81,6 +82,34 @@ class RelatoriosAgendaTest {
                 agenda.lines().filter(linha -> linha.startsWith("DTSTAMP:")).toList());
         assertEquals(List.of("DTSTART:20261109T090000", "DTSTART:20261109T100000"),
                 agenda.lines().filter(linha -> linha.startsWith("DTSTART:")).toList());
+    }
+
+    @Test void calendarioDobraLinhasUtf8SemPerderTexto() {
+        String nome = "a".repeat(60) + "🌻" + "São João;".repeat(11);
+        String cliente = "João 🌻,".repeat(15);
+        String id = "reserva".repeat(20);
+        var reserva = reserva(id, "ana", cliente, 9, 2500,
+                AgendaProfissionais.Estado.CONFIRMADA);
+
+        String ics = RelatoriosAgenda.ics(List.of(reserva), nome, Instant.EPOCH);
+        assertTrue(ics.contains("\r\n 🌻"));
+        for (String linha : ics.split("\r\n")) {
+            byte[] bytes = linha.getBytes(StandardCharsets.UTF_8);
+            assertTrue(bytes.length <= 75, linha);
+            assertEquals(linha, new String(bytes, StandardCharsets.UTF_8));
+        }
+        String desdobrado = ics.replace("\r\n ", "");
+        assertTrue(desdobrado.contains("X-WR-CALNAME:" + nome.replace(";", "\\;") + "\r\n"));
+        assertTrue(desdobrado.contains("UID:" + id + "@agenda-servicos\r\n"));
+        assertTrue(desdobrado.contains("DESCRIPTION:Cliente: "
+                + cliente.replace(",", "\\,") + " | Profissional: ana\r\n"));
+    }
+
+    @Test void calendarioMantemLinhaDeExatos75BytesSemDobra() {
+        var nome = "a".repeat(62);
+        String ics = RelatoriosAgenda.ics(List.of(), nome, Instant.EPOCH);
+        assertTrue(ics.contains("X-WR-CALNAME:" + nome + "\r\n"));
+        assertFalse(ics.contains("\r\n "));
     }
 
     @Test void proximasOrdenaLimitaEIgnoraCanceladas() {
