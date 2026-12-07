@@ -91,6 +91,31 @@ class AgendaProfissionaisTest {
         assertThrows(UnsupportedOperationException.class, () -> agenda.listar().clear());
     }
 
+    @Test void agendaDiariaFiltraProfissionalEMantemHistoricoEmOrdem() {
+        var posterior = agenda.agendar("ana", "consulta", "Cliente 1", segunda.atTime(10, 0));
+        var anterior = agenda.agendar("ana", "consulta", "Cliente 2", segunda.atTime(9, 0));
+        agenda.agendar("bia", "consulta", "Cliente 3", segunda.atTime(9, 0));
+        agenda.agendar("ana", "consulta", "Cliente 4", segunda.plusDays(1).atTime(9, 0));
+        agenda.cancelar(anterior.id());
+
+        var recorte = agenda.noDia("ana", segunda);
+        assertEquals(List.of(anterior.id(), posterior.id()), recorte.stream()
+                .map(AgendaProfissionais.Reserva::id).toList());
+        assertEquals(AgendaProfissionais.Estado.CANCELADA, recorte.get(0).estado());
+        assertEquals(3, agenda.noDia(segunda).size());
+        assertThrows(UnsupportedOperationException.class, recorte::clear);
+
+        agenda.agendar("ana", "consulta", "Cliente 5", segunda.atTime(11, 0));
+        assertEquals(2, recorte.size());
+        assertEquals(3, agenda.noDia("ana", segunda).size());
+    }
+
+    @Test void agendaDiariaValidaProfissionalEDia() {
+        assertEquals(List.of(), agenda.noDia("ana", segunda));
+        assertThrows(IllegalArgumentException.class, () -> agenda.noDia("desconhecido", segunda));
+        assertThrows(NullPointerException.class, () -> agenda.noDia("ana", null));
+    }
+
     @Test void horariosLivresConsideramPausasFeriadosEBloqueios() {
         agenda.agendar("ana", "consulta", "Maria", segunda.atTime(9, 0));
         var livres = agenda.horariosLivres("ana", "consulta", segunda, Duration.ofMinutes(30));
