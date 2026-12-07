@@ -45,6 +45,23 @@ class RelatoriosAgendaTest {
         assertTrue(RelatoriosAgenda.demandaDiaria(List.of(duas)).isEmpty());
     }
 
+    @Test void demandaDiariaMantemOrdemCronologicaEmDatasDistantes() {
+        var ativa = reserva("1", "ana", "Maria", 9, 2500, AgendaProfissionais.Estado.CONFIRMADA);
+        var datas = List.of(segunda.minusYears(1), segunda.minusDays(3), segunda,
+                segunda.plusDays(2), segunda.plusMonths(1), segunda.plusYears(3));
+        var embaralhadas = new java.util.ArrayList<AgendaProfissionais.Reserva>();
+        for (int i : new int[] {4, 2, 0, 5, 3, 1}) {
+            var inicio = datas.get(i).atTime(9, 0);
+            embaralhadas.add(ativa.comHorario(new Intervalo(inicio, inicio.plusMinutes(30))));
+        }
+        embaralhadas.add(ativa);
+        embaralhadas.add(ativa.cancelar());
+        var resultado = RelatoriosAgenda.demandaDiaria(embaralhadas);
+        assertEquals(datas, List.copyOf(resultado.keySet()));
+        assertEquals(2L, resultado.get(segunda));
+        assertThrows(UnsupportedOperationException.class, () -> resultado.clear());
+    }
+
     @Test void csvEscapaAspasVirgulasQuebrasEFolhasDeCalculo() {
         var reserva = reserva("1", "ana", "=SUM(1,1),\"teste\"\nLinha 2",
                 9, 2500, AgendaProfissionais.Estado.CONFIRMADA);

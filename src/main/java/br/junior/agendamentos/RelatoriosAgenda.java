@@ -6,11 +6,13 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 
 /** Relatórios imutáveis e exportação de agenda para planilhas e calendários. */
 public final class RelatoriosAgenda {
@@ -54,13 +56,16 @@ public final class RelatoriosAgenda {
         return Map.copyOf(resultado);
     }
 
+    /** Conta reservas ativas pela data de início, com iteração cronológica. */
     public static Map<LocalDate, Long> demandaDiaria(List<AgendaProfissionais.Reserva> reservas) {
         Objects.requireNonNull(reservas, "reservas");
-        Map<LocalDate, Long> contagens = new LinkedHashMap<>();
-        reservas.stream().filter(AgendaProfissionais.Reserva::ativa)
-                .sorted(Comparator.comparing(r -> r.horario().inicio()))
-                .forEach(r -> contagens.merge(r.horario().inicio().toLocalDate(), 1L, Long::sum));
-        return Map.copyOf(contagens);
+        Map<LocalDate, Long> contagens = new TreeMap<>();
+        for (AgendaProfissionais.Reserva reserva : reservas) {
+            if (reserva.ativa()) {
+                contagens.merge(reserva.horario().inicio().toLocalDate(), 1L, Long::sum);
+            }
+        }
+        return Collections.unmodifiableMap(contagens);
     }
 
     public static String csv(List<AgendaProfissionais.Reserva> reservas) {
