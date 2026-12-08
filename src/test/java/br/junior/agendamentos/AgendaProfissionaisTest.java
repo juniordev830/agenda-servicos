@@ -63,6 +63,56 @@ class AgendaProfissionaisTest {
         assertEquals(segunda.atTime(9, 0), agenda.obter(primeira.id()).horario().inicio());
     }
 
+    @Test void recusaSobrescreverReagendamentoDeSnapshotAntigoMesmoComDestinoLivre() {
+        var original = agenda.agendar("ana", "consulta", "Cliente fictício", segunda.atTime(9, 0));
+        catalogo.atualizar(catalogo.obter("consulta").comPreco(8000));
+        var atualizada = agenda.reagendarSeInalterada(original, segunda.atTime(10, 0));
+        assertEquals(original.id(), atualizada.id());
+        assertEquals(original.precoCentavos(), atualizada.precoCentavos());
+        assertEquals(original.horario().duracao(), atualizada.horario().duracao());
+        assertThrows(IllegalStateException.class,
+                () -> agenda.reagendarSeInalterada(original, segunda.atTime(11, 0)));
+        assertSame(atualizada, agenda.obter(original.id()));
+
+        var voltou = agenda.reagendarSeInalterada(atualizada, segunda.atTime(9, 0));
+        assertEquals(original, voltou);
+        assertNotSame(original, voltou);
+        assertThrows(IllegalStateException.class,
+                () -> agenda.reagendarSeInalterada(original, segunda.atTime(11, 0)));
+        assertSame(voltou, agenda.obter(original.id()));
+    }
+
+    @Test void conflitoOuCancelamentoNaoAlteraEstadoNoReagendamentoCondicional() {
+        var original = agenda.agendar("ana", "consulta", "Cliente fictício A", segunda.atTime(9, 0));
+        var bloqueio = agenda.agendar("ana", "consulta", "Cliente fictício B", segunda.atTime(10, 0));
+        assertThrows(IllegalStateException.class,
+                () -> agenda.reagendarSeInalterada(original, segunda.atTime(10, 0)));
+        assertSame(original, agenda.obter(original.id()));
+        assertSame(bloqueio, agenda.obter(bloqueio.id()));
+        assertTrue(agenda.cancelar(original.id()));
+
+        var cancelada = agenda.obter(original.id());
+        assertThrows(IllegalStateException.class,
+                () -> agenda.reagendarSeInalterada(original, segunda.atTime(11, 0)));
+        assertThrows(IllegalStateException.class,
+                () -> agenda.reagendarSeInalterada(cancelada, segunda.atTime(11, 0)));
+        assertSame(cancelada, agenda.obter(original.id()));
+        assertEquals(1, agenda.resumo().canceladas());
+    }
+
+    @Test void snapshotIgualDeOutraInstanciaNaoPodeReagendarLocalmente() {
+        var original = agenda.agendar("ana", "consulta", "Cliente fictício", segunda.atTime(9, 0));
+        var outra = new AgendaProfissionais(catalogo);
+        outra.cadastrarProfissional("ana", agenda.calendario("ana"));
+        var snapshotDeOutra = outra.agendar("ana", "consulta", "Cliente fictício", segunda.atTime(9, 0));
+
+        assertEquals(original, snapshotDeOutra);
+        assertThrows(IllegalStateException.class,
+                () -> agenda.reagendarSeInalterada(snapshotDeOutra, segunda.atTime(11, 0)));
+        assertSame(original, agenda.obter(original.id()));
+        assertSame(snapshotDeOutra, outra.obter(snapshotDeOutra.id()));
+    }
+
     @Test void cancelamentoPreservaHistoricoELiberaHorario() {
         var reserva = agenda.agendar("ana", "consulta", "Ana", segunda.atTime(9, 0));
         assertTrue(agenda.cancelar(reserva.id()));
