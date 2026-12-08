@@ -190,14 +190,24 @@ public final class AgendaProfissionais {
                                                             LocalDate primeiroDia, int dias,
                                                             Duration passo) {
         Objects.requireNonNull(primeiroDia, "primeiroDia");
+        return proximoHorarioAPartirDe(profissional, codigoServico, primeiroDia.atStartOfDay(), dias, passo);
+    }
+
+    /** Busca um slot da grade cujo início seja igual ou posterior à referência local. */
+    public synchronized Optional<Intervalo> proximoHorarioAPartirDe(
+            String profissional, String codigoServico, LocalDateTime referencia, int dias, Duration passo) {
+        Objects.requireNonNull(referencia, "referencia");
         if (dias < 1 || dias > 366) {
             throw new IllegalArgumentException("dias fora do limite de busca");
         }
+        LocalDate primeiroDia = referencia.toLocalDate();
         for (int deslocamento = 0; deslocamento < dias; deslocamento++) {
             List<Intervalo> livres = horariosLivres(profissional, codigoServico,
                     primeiroDia.plusDays(deslocamento), passo);
-            if (!livres.isEmpty()) {
-                return Optional.of(livres.get(0));
+            for (Intervalo livre : livres) {
+                if (!livre.inicio().isBefore(referencia)) {
+                    return Optional.of(livre);
+                }
             }
         }
         return Optional.empty();
