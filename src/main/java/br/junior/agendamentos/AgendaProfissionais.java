@@ -120,6 +120,20 @@ public final class AgendaProfissionais {
         return atualizada;
     }
 
+    /**
+     * Reagenda apenas se o snapshot ativo ainda for o emitido por esta agenda.
+     * Em caso de alteração, consulte a reserva novamente antes de tentar outro horário.
+     */
+    public synchronized Reserva reagendarSeInalterada(Reserva esperada, LocalDateTime novoInicio) {
+        Objects.requireNonNull(esperada, "reserva esperada");
+        Objects.requireNonNull(novoInicio, "novoInicio");
+        Reserva atual = exigirAtiva(esperada.id());
+        if (atual != esperada) {
+            throw new IllegalStateException("reserva alterada; consulte novamente");
+        }
+        return reagendar(atual.id(), novoInicio);
+    }
+
     public synchronized boolean cancelar(String id) {
         Reserva atual = reservas.get(Objects.requireNonNull(id, "id"));
         if (atual == null || !atual.ativa()) {

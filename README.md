@@ -61,6 +61,14 @@ A referência é uma data e hora local informada pelo consumidor; a consulta
 mantém a grade normal do expediente. Veja a
 [especificação da próxima vaga](docs/specs/003-proximo-horario-a-partir-de.md).
 
+## Reagendamento condicional
+
+Use `reagendarSeInalterada(reserva, novoInicio)` quando a mudança depender da
+reserva consultada. Passe a referência devolvida pela própria agenda. Se
+outro atendimento alterou ou cancelou a reserva, a tentativa falha sem
+substituir essa mudança. Recarregue a reserva antes de tentar novamente.
+Veja os [critérios](docs/specs/004-reagendamento-condicional.md).
+
 ## Webhook local de confirmação
 
 A biblioteca pode enviar uma confirmação **explicitamente** para um receptor
