@@ -144,6 +144,38 @@ class AgendaProfissionaisTest {
                 "ana", "consulta", segunda, 0, Duration.ofMinutes(30)));
     }
 
+    @Test void proximoHorarioComReferenciaPreservaLimiteInclusivoEGrade() {
+        var meiaHora = Duration.ofMinutes(30);
+        var abertura = segunda.atTime(9, 0);
+
+        assertEquals(abertura, agenda.proximoHorarioAPartirDe(
+                "ana", "consulta", abertura, 1, meiaHora).orElseThrow().inicio());
+        assertEquals(segunda.atTime(9, 30), agenda.proximoHorarioAPartirDe(
+                "ana", "consulta", abertura.plusSeconds(1), 1, meiaHora).orElseThrow().inicio());
+
+        agenda.agendar("ana", "consulta", "Cliente fictício", segunda.atTime(9, 30));
+        var vaga = agenda.proximoHorarioAPartirDe(
+                "ana", "consulta", segunda.atTime(9, 12), 1, meiaHora).orElseThrow();
+        assertEquals(segunda.atTime(10, 0), vaga.inicio());
+        assertEquals(segunda.atTime(10, 30), vaga.fim());
+        assertEquals(abertura, agenda.proximoHorario("ana", "consulta", segunda, 1,
+                meiaHora).orElseThrow().inicio());
+        assertEquals(1, agenda.listar().size());
+    }
+
+    @Test void proximoHorarioComReferenciaRespeitaUltimoSlotELimiteDeDias() {
+        var passo = Duration.ofMinutes(30);
+        var ultimo = segunda.atTime(16, 30);
+        assertEquals(ultimo, agenda.proximoHorarioAPartirDe(
+                "ana", "consulta", ultimo, 1, passo).orElseThrow().inicio());
+        assertTrue(agenda.proximoHorarioAPartirDe(
+                "ana", "consulta", ultimo.plusSeconds(1), 1, passo).isEmpty());
+        assertEquals(segunda.plusDays(1).atTime(9, 0), agenda.proximoHorarioAPartirDe(
+                "ana", "consulta", ultimo.plusSeconds(1), 2, passo).orElseThrow().inicio());
+        assertThrows(IllegalArgumentException.class, () -> agenda.proximoHorarioAPartirDe(
+                "ana", "consulta", ultimo, 0, passo));
+    }
+
     @Test void servicoInativoNaoPodeSerAgendado() {
         catalogo.desativar("consulta");
         assertThrows(IllegalArgumentException.class, () -> agenda.agendar(

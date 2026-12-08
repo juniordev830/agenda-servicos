@@ -55,6 +55,12 @@ Veja os [critérios da consulta por profissional](docs/specs/002-agenda-dia-prof
 var reservasDoProfissional = agenda.noDia("profissional-1", LocalDate.of(2026, 11, 9));
 ```
 
+Para buscar a próxima vaga sem sugerir horários que já passaram, use
+`proximoHorarioAPartirDe(profissional, servico, referencia, dias, passo)`.
+A referência é uma data e hora local informada pelo consumidor; a consulta
+mantém a grade normal do expediente. Veja a
+[especificação da próxima vaga](docs/specs/003-proximo-horario-a-partir-de.md).
+
 ## Webhook local de confirmação
 
 A biblioteca pode enviar uma confirmação **explicitamente** para um receptor
