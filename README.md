@@ -69,6 +69,11 @@ outro atendimento alterou ou cancelou a reserva, a tentativa falha sem
 substituir essa mudança. Recarregue a reserva antes de tentar novamente.
 Veja os [critérios](docs/specs/004-reagendamento-condicional.md).
 
+Para cancelar a partir de uma ficha consultada, use
+`cancelarSeInalterada(reserva)`. A operação devolve o registro cancelado;
+se outro horário já tiver sido salvo (mesmo que depois volte ao anterior),
+consulte a reserva novamente. `cancelar(id)` mantém o comportamento original.
+
 ## Webhook local de confirmação
 
 A biblioteca pode enviar uma confirmação **explicitamente** para um receptor

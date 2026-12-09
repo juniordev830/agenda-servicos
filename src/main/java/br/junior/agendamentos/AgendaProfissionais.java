@@ -127,11 +127,7 @@ public final class AgendaProfissionais {
     public synchronized Reserva reagendarSeInalterada(Reserva esperada, LocalDateTime novoInicio) {
         Objects.requireNonNull(esperada, "reserva esperada");
         Objects.requireNonNull(novoInicio, "novoInicio");
-        Reserva atual = exigirAtiva(esperada.id());
-        if (atual != esperada) {
-            throw new IllegalStateException("reserva alterada; consulte novamente");
-        }
-        return reagendar(atual.id(), novoInicio);
+        return reagendar(exigirSnapshotAtivo(esperada).id(), novoInicio);
     }
 
     public synchronized boolean cancelar(String id) {
@@ -139,8 +135,21 @@ public final class AgendaProfissionais {
         if (atual == null || !atual.ativa()) {
             return false;
         }
-        reservas.put(id, atual.cancelar());
+        registrarCancelamento(atual);
         return true;
+    }
+
+    /**
+     * Cancela e devolve o registro apenas se o snapshot ativo ainda for o emitido por esta agenda.
+     */
+    public synchronized Reserva cancelarSeInalterada(Reserva esperada) {
+        return registrarCancelamento(exigirSnapshotAtivo(esperada));
+    }
+
+    private Reserva registrarCancelamento(Reserva atual) {
+        Reserva cancelada = atual.cancelar();
+        reservas.put(atual.id(), cancelada);
+        return cancelada;
     }
 
     public synchronized Reserva obter(String id) {
@@ -271,6 +280,15 @@ public final class AgendaProfissionais {
         resultado.sort(Comparator.comparing((Reserva r) -> r.horario().inicio())
                 .thenComparing(Reserva::id));
         return List.copyOf(resultado);
+    }
+
+    private Reserva exigirSnapshotAtivo(Reserva esperada) {
+        Objects.requireNonNull(esperada, "reserva esperada");
+        Reserva atual = exigirAtiva(esperada.id());
+        if (atual != esperada) {
+            throw new IllegalStateException("reserva alterada; consulte novamente");
+        }
+        return atual;
     }
 
     private Reserva exigirAtiva(String id) {

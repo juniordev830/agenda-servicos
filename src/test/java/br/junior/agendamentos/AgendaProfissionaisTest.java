@@ -28,6 +28,36 @@ class AgendaProfissionaisTest {
         agenda.cadastrarProfissional("bia", segundo);
     }
 
+    @Test void cancelamentoCondicionalNaoCancelaReservaMovidaMesmoSeVoltouAoHorario() {
+        var original = agenda.agendar("ana", "consulta", "Cliente fictício", segunda.atTime(9, 0));
+        var mudou = agenda.reagendar(original.id(), segunda.atTime(10, 0));
+        assertThrows(IllegalStateException.class, () -> agenda.cancelarSeInalterada(original));
+        assertSame(mudou, agenda.obter(original.id()));
+        assertFalse(agenda.disponivel("ana", mudou.horario()));
+
+        var voltou = agenda.reagendar(original.id(), original.horario().inicio());
+        assertEquals(original, voltou);
+        assertThrows(IllegalStateException.class, () -> agenda.cancelarSeInalterada(original));
+        assertSame(voltou, agenda.obter(original.id()));
+        assertEquals(1, agenda.resumo().confirmadas());
+    }
+
+    @Test void cancelamentoCondicionalLiberaVagaUmaVezEConservaHistorico() {
+        var ativa = agenda.agendar("ana", "consulta", "Cliente fictício", segunda.atTime(9, 0));
+        var identidadeAlheia = ativa.comHorario(ativa.horario());
+        assertEquals(ativa, identidadeAlheia);
+        assertThrows(IllegalStateException.class, () -> agenda.cancelarSeInalterada(identidadeAlheia));
+        assertFalse(agenda.disponivel("ana", ativa.horario()));
+
+        var cancelada = agenda.cancelarSeInalterada(ativa);
+        assertSame(cancelada, agenda.obter(ativa.id()));
+        assertEquals(ativa.cancelar(), cancelada);
+        assertTrue(agenda.disponivel("ana", ativa.horario()));
+        assertEquals(1, agenda.resumo().canceladas());
+        assertThrows(IllegalStateException.class, () -> agenda.cancelarSeInalterada(ativa));
+        assertFalse(agenda.cancelar(ativa.id()));
+    }
+
     @Test void reservasSaoIndependentesPorProfissional() {
         var primeira = agenda.agendar("ana", "consulta", "Cliente 1", segunda.atTime(9, 0));
         var segundaReserva = agenda.agendar("bia", "consulta", "Cliente 2", segunda.atTime(9, 0));
