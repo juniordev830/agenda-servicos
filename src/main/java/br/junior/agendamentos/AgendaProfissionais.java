@@ -183,6 +183,16 @@ public final class AgendaProfissionais {
         return filtrar(r -> r.horario().conflita(periodo));
     }
 
+    /**
+     * Consulta as reservas de um profissional que se sobrepõem ao período,
+     * inclusive as canceladas. A lista é um snapshot imutável ordenado por horário e ID.
+     */
+    public synchronized List<Reserva> noPeriodo(String profissional, Intervalo periodo) {
+        calendario(profissional);
+        Objects.requireNonNull(periodo, "periodo");
+        return filtrar(r -> r.profissional().equals(profissional) && r.horario().conflita(periodo));
+    }
+
     public synchronized List<Reserva> noDia(LocalDate dia) {
         Objects.requireNonNull(dia, "dia");
         return filtrar(r -> r.horario().inicio().toLocalDate().equals(dia));
