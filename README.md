@@ -55,6 +55,11 @@ Veja os [critérios da consulta por profissional](docs/specs/002-agenda-dia-prof
 var reservasDoProfissional = agenda.noDia("profissional-1", LocalDate.of(2026, 11, 9));
 ```
 
+Em uma semana ou outro intervalo, use `noPeriodo(profissional, periodo)`
+para consultar apenas as reservas daquele profissional. Inclui cancelamentos
+e reservas que se sobrepõem ao período, não as que apenas tocam um limite.
+Sem o profissional, `noPeriodo(periodo)` continua consultando todos.
+
 Para buscar a próxima vaga sem sugerir horários que já passaram, use
 `proximoHorarioAPartirDe(profissional, servico, referencia, dias, passo)`.
 A referência é uma data e hora local informada pelo consumidor; a consulta

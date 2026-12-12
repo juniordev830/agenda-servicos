@@ -28,6 +28,30 @@ class AgendaProfissionaisTest {
         agenda.cadastrarProfissional("bia", segundo);
     }
 
+    @Test void periodoPorProfissionalIncluiSobreposicaoSemReservasApenasAdjacentes() {
+        var cedo = agenda.agendar("ana", "consulta", "Cliente fictício A", segunda.atTime(9, 0));
+        var tarde = agenda.agendar("ana", "consulta", "Cliente fictício B", segunda.atTime(10, 0));
+        var anterior = agenda.agendar("ana", "consulta", "Cliente fictício C", segunda.atTime(9, 30));
+        var outro = agenda.agendar("bia", "consulta", "Cliente fictício D", segunda.atTime(10, 0));
+        agenda.agendar("ana", "consulta", "Cliente fictício E", segunda.atTime(10, 30));
+        var cancelada = agenda.cancelarSeInalterada(anterior);
+        var periodo = new Intervalo(segunda.atTime(9, 30), segunda.atTime(10, 30));
+
+        var recorte = agenda.noPeriodo("ana", periodo);
+        assertEquals(List.of(cancelada, tarde), recorte);
+        assertEquals(List.of(outro), agenda.noPeriodo("bia", periodo));
+        assertTrue(agenda.noPeriodo(periodo).contains(outro));
+        assertFalse(agenda.noPeriodo(periodo).contains(cedo));
+        assertThrows(UnsupportedOperationException.class, () -> recorte.add(tarde));
+
+        agenda.cancelar(tarde.id());
+        assertEquals(List.of(cancelada, tarde), recorte);
+        assertTrue(agenda.noPeriodo("ana", new Intervalo(segunda.atTime(11, 0),
+                segunda.atTime(11, 30))).isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> agenda.noPeriodo("desconhecido", periodo));
+        assertThrows(NullPointerException.class, () -> agenda.noPeriodo("ana", null));
+    }
+
     @Test void cancelamentoCondicionalNaoCancelaReservaMovidaMesmoSeVoltouAoHorario() {
         var original = agenda.agendar("ana", "consulta", "Cliente fictício", segunda.atTime(9, 0));
         var mudou = agenda.reagendar(original.id(), segunda.atTime(10, 0));
