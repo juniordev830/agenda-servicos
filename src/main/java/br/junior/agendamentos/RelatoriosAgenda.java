@@ -1,5 +1,6 @@
 package br.junior.agendamentos;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.UUID;
 
 /** Relatórios imutáveis e exportação de agenda para planilhas e calendários. */
 public final class RelatoriosAgenda {
@@ -105,7 +107,21 @@ public final class RelatoriosAgenda {
         return ics(reservas, nomeCalendario, Instant.now());
     }
 
+    /**
+     * Exporta somente os intervalos das reservas ativas, com título genérico.
+     * Use um UUID de origem distinto para cada agenda e mantenha-o nas reexportações.
+     * Os horários continuam visíveis; a exportação não anonimiza a agenda.
+     */
+    public static String icsOcupacao(List<AgendaProfissionais.Reserva> reservas, UUID origem) {
+        return gerarIcs(reservas, "Ocupação", Instant.now(), Objects.requireNonNull(origem, "origem"));
+    }
+
     static String ics(List<AgendaProfissionais.Reserva> reservas, String nomeCalendario, Instant emitidoEm) {
+        return gerarIcs(reservas, nomeCalendario, emitidoEm, null);
+    }
+
+    private static String gerarIcs(List<AgendaProfissionais.Reserva> reservas, String nomeCalendario,
+                                   Instant emitidoEm, UUID origemOcupacao) {
         Objects.requireNonNull(reservas, "reservas");
         Objects.requireNonNull(nomeCalendario, "nomeCalendario");
         String carimboEmissao = ICS_UTC.format(Objects.requireNonNull(emitidoEm, "emitidoEm"));
@@ -118,16 +134,27 @@ public final class RelatoriosAgenda {
                 continue;
             }
             saida.append("BEGIN:VEVENT\r\n");
-            linhaIcs(saida, "UID:" + escaparIcs(reserva.id()) + "@agenda-servicos");
+            String uid = origemOcupacao == null ? escaparIcs(reserva.id()) + "@agenda-servicos"
+                    : uuidOcupacao(origemOcupacao, reserva.id()) + "@ocupacao.agenda-servicos";
+            linhaIcs(saida, "UID:" + uid);
             linhaIcs(saida, "DTSTAMP:" + carimboEmissao);
             linhaIcs(saida, "DTSTART:" + formatar(reserva.horario().inicio()));
             linhaIcs(saida, "DTEND:" + formatar(reserva.horario().fim()));
-            linhaIcs(saida, "SUMMARY:" + escaparIcs(reserva.codigoServico()));
-            linhaIcs(saida, "DESCRIPTION:" + escaparIcs("Cliente: " + reserva.cliente()
-                    + " | Profissional: " + reserva.profissional()));
+            if (origemOcupacao == null) {
+                linhaIcs(saida, "SUMMARY:" + escaparIcs(reserva.codigoServico()));
+                linhaIcs(saida, "DESCRIPTION:" + escaparIcs("Cliente: " + reserva.cliente()
+                        + " | Profissional: " + reserva.profissional()));
+            } else {
+                linhaIcs(saida, "SUMMARY:Ocupado");
+                linhaIcs(saida, "TRANSP:OPAQUE");
+            }
             saida.append("END:VEVENT\r\n");
         }
         return saida.append("END:VCALENDAR\r\n").toString();
+    }
+
+    private static UUID uuidOcupacao(UUID origem, String reservaId) {
+        return UUID.nameUUIDFromBytes((origem.toString() + ":" + reservaId).getBytes(StandardCharsets.UTF_8));
     }
 
     /** RFC 5545, seção 3.1: dobra entre caracteres, contando bytes UTF-8. */

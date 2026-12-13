@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class RelatoriosAgendaTest {
@@ -120,6 +121,50 @@ class RelatoriosAgendaTest {
         assertTrue(desdobrado.contains("UID:" + id + "@agenda-servicos\r\n"));
         assertTrue(desdobrado.contains("DESCRIPTION:Cliente: "
                 + cliente.replace(",", "\\,") + " | Profissional: ana\r\n"));
+    }
+
+    @Test void calendarioDeOcupacaoMostraApenasHorariosConfirmadosSemDetalhes() {
+        var ativa = reserva("id-123-reserva", "profissional-ficticio", "Cliente Fictício", 9,
+                987654, AgendaProfissionais.Estado.CONFIRMADA);
+        var cancelada = reserva("id-456-reserva", "outro-profissional", "Outro Cliente", 10,
+                987654, AgendaProfissionais.Estado.CANCELADA);
+        var origem = UUID.fromString("153171cd-cff2-48bc-90ae-75a4581c2c53");
+
+        String ics = RelatoriosAgenda.icsOcupacao(List.of(ativa, cancelada), origem);
+        assertTrue(ics.contains("SUMMARY:Ocupado\r\n"));
+        assertTrue(ics.contains("TRANSP:OPAQUE\r\n"));
+        assertTrue(ics.contains("DTSTART:20261109T090000\r\n"));
+        assertTrue(ics.contains("DTEND:20261109T093000\r\n"));
+        assertEquals(1, ics.lines().filter(linha -> linha.equals("BEGIN:VEVENT")).count());
+        assertEquals(1, ics.lines().filter(linha -> linha.matches("DTSTAMP:[0-9]{8}T[0-9]{6}Z")).count());
+        for (String detalhe : List.of("DESCRIPTION:", "consulta", "id-123-reserva",
+                "profissional-ficticio", "Cliente Fictício", "987654")) {
+            assertFalse(ics.contains(detalhe), detalhe);
+        }
+        String completo = RelatoriosAgenda.ics(List.of(ativa), "Completo");
+        assertTrue(completo.contains("Cliente Fictício"));
+        assertNotEquals(uid(completo), uid(ics));
+        assertFalse(RelatoriosAgenda.icsOcupacao(List.of(cancelada), origem).contains("BEGIN:VEVENT"));
+    }
+
+    @Test void calendarioDeOcupacaoMantemUidNoReagendamentoESeparaOrigens() {
+        var ativa = reserva("RES-1", "ana", "Cliente Fictício", 9,
+                1000, AgendaProfissionais.Estado.CONFIRMADA);
+        var outra = reserva("RES-2", "bia", "Outro Cliente", 9,
+                1000, AgendaProfissionais.Estado.CONFIRMADA);
+        var movida = ativa.comHorario(new Intervalo(segunda.atTime(10, 0), segunda.atTime(10, 30)));
+        var origemA = UUID.fromString("153171cd-cff2-48bc-90ae-75a4581c2c53");
+        var origemB = UUID.fromString("937ba0d7-bd4e-4117-a859-c342e132de6e");
+
+        var identidade = uid(RelatoriosAgenda.icsOcupacao(List.of(ativa), origemA));
+        assertEquals(identidade, uid(RelatoriosAgenda.icsOcupacao(List.of(movida), origemA)));
+        assertNotEquals(identidade, uid(RelatoriosAgenda.icsOcupacao(List.of(ativa), origemB)));
+        assertNotEquals(identidade, uid(RelatoriosAgenda.icsOcupacao(List.of(outra), origemA)));
+        assertThrows(NullPointerException.class, () -> RelatoriosAgenda.icsOcupacao(List.of(ativa), null));
+    }
+
+    private static String uid(String ics) {
+        return ics.lines().filter(linha -> linha.startsWith("UID:")).findFirst().orElseThrow();
     }
 
     @Test void calendarioMantemLinhaDeExatos75BytesSemDobra() {
