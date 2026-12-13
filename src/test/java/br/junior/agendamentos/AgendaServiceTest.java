@@ -65,6 +65,18 @@ class AgendaServiceTest {
         assertEquals(java.util.List.of(noite, noDiaSeguinte), agenda.listarPorDia(dia.plusDays(1)));
     }
 
+    @Test void listaUltimoDiaRepresentavelSemEstouroEExcluiFimNaMeiaNoite() {
+        AgendaService agenda = new AgendaService();
+        LocalDate dia = LocalDate.MAX;
+        LocalDateTime meiaNoite = dia.atStartOfDay();
+        var hoje = agenda.agendar("A", dia.atTime(9, 0), dia.atTime(10, 0));
+        var terminaNaMeiaNoite = agenda.agendar("B", meiaNoite.minusHours(2), meiaNoite);
+        var comecaNaMeiaNoite = agenda.agendar("C", meiaNoite, meiaNoite.plusMinutes(30));
+
+        assertEquals(java.util.List.of(comecaNaMeiaNoite, hoje), agenda.listarPorDia(dia));
+        assertEquals(java.util.List.of(terminaNaMeiaNoite), agenda.listarPorDia(dia.minusDays(1)));
+    }
+
     @Test void listaPorDiaRetornaSnapshotImutavelEValidaDia() {
         AgendaService agenda = new AgendaService();
         LocalDate dia = LocalDate.of(2026, 11, 11);
