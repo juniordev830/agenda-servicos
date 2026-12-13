@@ -13,7 +13,7 @@ Biblioteca de domínio em **Java 17**, sem dependências de produção, para age
 - **Agenda multiprofissional:** reservas com IDs estáveis, preços históricos, isolamento entre profissionais, conflito de horários, cancelamento auditável e reagendamento atômico.
 - **Disponibilidade:** intervalos semiabertos `[início, fim)`, slots configuráveis e busca do primeiro horário em até 366 dias.
 - **Consultas e indicadores:** reservas por profissional, cliente, período e dia; ocupação, minutos reservados e receita prevista.
-- **Exportação:** CSV com aspas e mitigação de injeção de fórmulas em planilhas; iCalendar com escape de caracteres e exclusão de cancelamentos.
+- **Exportação:** CSV com aspas e mitigação de injeção de fórmulas em planilhas; iCalendar detalhado ou somente com horários ocupados.
 
 ## Exemplo
 
@@ -78,6 +78,24 @@ Para cancelar a partir de uma ficha consultada, use
 `cancelarSeInalterada(reserva)`. A operação devolve o registro cancelado;
 se outro horário já tiver sido salvo (mesmo que depois volte ao anterior),
 consulte a reserva novamente. `cancelar(id)` mantém o comportamento original.
+
+## Compartilhar horários ocupados
+
+Para compartilhar somente quando há reservas, sem nomes de clientes ou
+profissionais, preços, serviços ou IDs originais, exporte um iCalendar de ocupação:
+
+```java
+// Gere com UUID.randomUUID() uma vez por agenda e guarde-o na aplicação.
+String calendario = RelatoriosAgenda.icsOcupacao(agenda.listar(), uuidDaAgenda);
+```
+
+O arquivo rotula os eventos como “Ocupado” e não inclui reservas canceladas.
+As reexportações mantêm os identificadores de eventos mesmo após reagendamento
+quando usam o mesmo UUID. Use um UUID distinto por agenda (IDs de reserva
+precisam ser únicos dentro dela). Os horários locais continuam visíveis e podem
+ser correlacionados com outros dados: o arquivo não é anônimo nem substitui
+controle de acesso. A exportação detalhada `ics(reservas, nomeCalendario)`
+continua disponível sem alterações.
 
 ## Webhook local de confirmação
 
