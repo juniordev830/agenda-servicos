@@ -30,9 +30,8 @@ public final class AgendaService {
     public List<Agendamento> listarPorDia(LocalDate dia) {
         Objects.requireNonNull(dia, "dia");
         LocalDateTime inicio = dia.atStartOfDay();
-        LocalDateTime fim = dia.plusDays(1).atStartOfDay();
         return listar().stream()
-                .filter(a -> a.inicio().isBefore(fim) && inicio.isBefore(a.fim()))
+                .filter(a -> !a.inicio().toLocalDate().isAfter(dia) && inicio.isBefore(a.fim()))
                 .sorted(Comparator.comparing(Agendamento::inicio))
                 .toList();
     }
