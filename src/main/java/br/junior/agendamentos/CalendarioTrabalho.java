@@ -126,10 +126,16 @@ public final class CalendarioTrabalho {
         for (Expediente periodo : semana.get(dia.getDayOfWeek())) {
             LocalDateTime cursor = dia.atTime(periodo.abertura());
             LocalDateTime limite = dia.atTime(periodo.fechamento());
-            while (!cursor.plus(duracao).isAfter(limite)) {
+            Duration restante = Duration.between(cursor, limite);
+            // Never construct a date beyond this period, even on LocalDate.MAX.
+            while (restante.compareTo(duracao) >= 0) {
                 Intervalo intervalo = new Intervalo(cursor, cursor.plus(duracao));
                 if (permite(intervalo)) {
                     candidatos.add(intervalo);
+                }
+                restante = restante.minus(passo);
+                if (restante.compareTo(duracao) < 0) {
+                    break;
                 }
                 cursor = cursor.plus(passo);
             }

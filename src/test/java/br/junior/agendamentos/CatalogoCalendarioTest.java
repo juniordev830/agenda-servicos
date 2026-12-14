@@ -92,6 +92,23 @@ class CatalogoCalendarioTest {
         assertEquals(2, calendario.expedientes(DayOfWeek.MONDAY).size());
     }
 
+    @Test void candidatosRespeitamLimitesDoDiaSemEstourarCalendario() {
+        CalendarioTrabalho calendario = new CalendarioTrabalho();
+        LocalDate ultimo = LocalDate.MAX;
+        calendario.definirExpediente(ultimo.getDayOfWeek(), List.of(
+                new CalendarioTrabalho.Expediente(LocalTime.of(23, 0), LocalTime.of(23, 59))));
+        var inicio = ultimo.atTime(23, 0);
+        var duracao = Duration.ofMinutes(59);
+        assertEquals(List.of(new Intervalo(inicio, ultimo.atTime(23, 59))),
+                calendario.gerarCandidatos(ultimo, duracao, Duration.ofHours(24)));
+        assertTrue(calendario.gerarCandidatos(ultimo, Duration.ofHours(2), Duration.ofMinutes(1)).isEmpty());
+
+        LocalDate primeiro = LocalDate.MIN;
+        calendario.definirExpediente(primeiro.getDayOfWeek(), List.of(
+                new CalendarioTrabalho.Expediente(LocalTime.MIDNIGHT, LocalTime.of(0, 30))));
+        assertTrue(calendario.gerarCandidatos(primeiro, Duration.ofHours(1), Duration.ofMinutes(1)).isEmpty());
+    }
+
     @Test void bloqueiosEFeriadosNaoVazamEstado() {
         CalendarioTrabalho calendario = new CalendarioTrabalho();
         calendario.definirDiasUteis(LocalTime.of(8, 0), LocalTime.of(17, 0));
