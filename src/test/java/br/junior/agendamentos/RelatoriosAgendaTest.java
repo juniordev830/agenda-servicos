@@ -36,6 +36,24 @@ class RelatoriosAgendaTest {
         assertThrows(UnsupportedOperationException.class, () -> resumo.clear());
     }
 
+    @Test void demandaPorServicoAgrupaProfissionaisSemIncluirCanceladas() {
+        var inicio = segunda.atTime(9, 0);
+        var horario = new Intervalo(inicio, inicio.plusMinutes(30));
+        var confirmada = AgendaProfissionais.Estado.CONFIRMADA;
+        var dados = List.of(
+                new AgendaProfissionais.Reserva("1", "ana", "triagem", "Cliente A", horario, 100, confirmada),
+                new AgendaProfissionais.Reserva("2", "bia", "consulta", "Cliente B", horario, 200, confirmada),
+                new AgendaProfissionais.Reserva("3", "bia", "triagem", "Cliente C", horario, 300, confirmada),
+                new AgendaProfissionais.Reserva("4", "ana", "outra", "Cliente D", horario, 400,
+                        AgendaProfissionais.Estado.CANCELADA));
+        var contagens = RelatoriosAgenda.demandaPorServico(dados);
+        assertEquals(List.of("consulta", "triagem"), List.copyOf(contagens.keySet()));
+        assertEquals(java.util.Map.of("consulta", 1L, "triagem", 2L), contagens);
+        assertTrue(RelatoriosAgenda.demandaPorServico(List.of(dados.get(3))).isEmpty());
+        assertThrows(UnsupportedOperationException.class, contagens::clear);
+        assertEquals(4, dados.size());
+    }
+
     @Test void demandaDiariaIgnoraCancelamentos() {
         var uma = reserva("1", "ana", "Maria", 9, 2500, AgendaProfissionais.Estado.CONFIRMADA);
         var duas = reserva("2", "ana", "Pedro", 10, 3000, AgendaProfissionais.Estado.CANCELADA);
