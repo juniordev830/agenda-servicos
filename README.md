@@ -34,6 +34,11 @@ System.out.println(RelatoriosAgenda.csv(agenda.listar()));
 System.out.println(RelatoriosAgenda.ics(agenda.listar(), "Agenda"));
 ```
 
+`RelatoriosAgenda.demandaPorServico(agenda.listar())` conta as reservas
+ativas por código de serviço, sem clientes, preços ou profissionais.
+O mapa é somente leitura, em ordem de código. Para resumir só um período,
+informe as reservas de `agenda.noPeriodo(intervalo)`.
+
 Imports necessários: `br.junior.agendamentos.*`, `java.time.*`.
 
 ## Consulta de agenda por dia

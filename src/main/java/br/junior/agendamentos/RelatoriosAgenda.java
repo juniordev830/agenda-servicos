@@ -70,6 +70,18 @@ public final class RelatoriosAgenda {
         return Collections.unmodifiableMap(contagens);
     }
 
+    /** Conta reservas ativas por código de serviço, sem detalhes das reservas. */
+    public static Map<String, Long> demandaPorServico(List<AgendaProfissionais.Reserva> reservas) {
+        Objects.requireNonNull(reservas, "reservas");
+        Map<String, Long> contagens = new TreeMap<>();
+        for (AgendaProfissionais.Reserva reserva : reservas) {
+            if (reserva.ativa()) {
+                contagens.merge(reserva.codigoServico(), 1L, Long::sum);
+            }
+        }
+        return Collections.unmodifiableMap(contagens);
+    }
+
     public static String csv(List<AgendaProfissionais.Reserva> reservas) {
         Objects.requireNonNull(reservas, "reservas");
         StringBuilder saida = new StringBuilder(CSV_HEADER).append("\r\n");
