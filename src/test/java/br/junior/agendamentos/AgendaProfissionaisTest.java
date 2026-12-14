@@ -28,6 +28,44 @@ class AgendaProfissionaisTest {
         agenda.cadastrarProfissional("bia", segundo);
     }
 
+    @Test void ocupacaoNoPeriodoIncluiDiasVaziosSemIdentificarReservas() {
+        var terca = segunda.plusDays(1);
+        var quarta = segunda.plusDays(2);
+        var ativa = agenda.agendar("ana", "consulta", "Cliente fictício", segunda.atTime(9, 0));
+        var cancelada = agenda.agendar("ana", "consulta", "Cliente fictício", segunda.atTime(10, 0));
+        agenda.cancelar(cancelada.id());
+        agenda.agendar("bia", "retorno", "Cliente fictício", segunda.atTime(9, 0));
+        agenda.calendario("ana").bloquear(new Intervalo(terca.atTime(9, 0), terca.atTime(10, 0)));
+        agenda.calendario("ana").adicionarFeriado(quarta);
+
+        var periodo = agenda.ocupacaoNoPeriodo("ana", segunda, quarta);
+        assertEquals(List.of(
+                new AgendaProfissionais.OcupacaoDiaria(segunda, 480, 30, 0.0625),
+                new AgendaProfissionais.OcupacaoDiaria(terca, 480, 0, 0.0),
+                new AgendaProfissionais.OcupacaoDiaria(quarta, 0, 0, 0.0)), periodo);
+        for (var dia : periodo) {
+            assertEquals(agenda.minutosOcupados("ana", dia.dia()), dia.minutosOcupados());
+            assertEquals(agenda.taxaOcupacao("ana", dia.dia()), dia.taxaOcupacao());
+        }
+        assertThrows(UnsupportedOperationException.class, () -> periodo.clear());
+        agenda.cancelar(ativa.id());
+        assertEquals(30, periodo.get(0).minutosOcupados());
+    }
+
+    @Test void ocupacaoNoPeriodoValidaLimitesSemEstourarCalendario() {
+        assertEquals(366, agenda.ocupacaoNoPeriodo("ana", segunda, segunda.plusDays(365)).size());
+        assertEquals(LocalDate.MAX, agenda.ocupacaoNoPeriodo("ana",
+                LocalDate.MAX, LocalDate.MAX).get(0).dia());
+        assertThrows(IllegalArgumentException.class,
+                () -> agenda.ocupacaoNoPeriodo("ana", segunda, segunda.minusDays(1)));
+        assertThrows(IllegalArgumentException.class,
+                () -> agenda.ocupacaoNoPeriodo("ana", segunda, segunda.plusDays(366)));
+        assertThrows(IllegalArgumentException.class,
+                () -> agenda.ocupacaoNoPeriodo("desconhecido", segunda, segunda));
+        assertThrows(NullPointerException.class,
+                () -> agenda.ocupacaoNoPeriodo("ana", null, segunda));
+    }
+
     @Test void periodoPorProfissionalIncluiSobreposicaoSemReservasApenasAdjacentes() {
         var cedo = agenda.agendar("ana", "consulta", "Cliente fictício A", segunda.atTime(9, 0));
         var tarde = agenda.agendar("ana", "consulta", "Cliente fictício B", segunda.atTime(10, 0));

@@ -3,8 +3,10 @@ package br.junior.agendamentos;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -52,6 +54,11 @@ public final class AgendaProfissionais {
 
     public record Resumo(long confirmadas, long canceladas, long minutosReservados,
                          long faturamentoPrevistoCentavos) {}
+
+    public record OcupacaoDiaria(LocalDate dia, long minutosDeExpediente,
+                                 long minutosOcupados, double taxaOcupacao) {}
+
+    private static final int MAX_DIAS_OCUPACAO = 366;
 
     private final CatalogoServicos catalogo;
     private final Map<String, CalendarioTrabalho> profissionais = new LinkedHashMap<>();
@@ -274,10 +281,47 @@ public final class AgendaProfissionais {
 
     public synchronized double taxaOcupacao(String profissional, LocalDate dia) {
         long capacidade = calendario(profissional).minutosDeExpediente(dia);
-        if (capacidade == 0) {
-            return 0.0;
+        return capacidade == 0 ? 0.0 : calcularTaxa(minutosOcupados(profissional, dia), capacidade);
+    }
+
+    /** Snapshot de até 366 dias consecutivos, incluindo as duas datas. */
+    public synchronized List<OcupacaoDiaria> ocupacaoNoPeriodo(String profissional,
+                                                               LocalDate inicio, LocalDate fim) {
+        CalendarioTrabalho calendario = calendario(profissional);
+        Objects.requireNonNull(inicio, "inicio");
+        Objects.requireNonNull(fim, "fim");
+        long dias = ChronoUnit.DAYS.between(inicio, fim) + 1;
+        if (dias < 1 || dias > MAX_DIAS_OCUPACAO) {
+            throw new IllegalArgumentException("periodo precisa ter entre 1 e 366 dias inclusivos");
         }
-        return Math.min(1.0, (double) minutosOcupados(profissional, dia) / capacidade);
+        Map<LocalDate, Long> ocupados = ocupadosPorDia(profissional, inicio, fim);
+        List<OcupacaoDiaria> resultado = new ArrayList<>((int) dias);
+        synchronized (calendario) {
+            for (int i = 0; i < dias; i++) {
+                LocalDate dia = inicio.plusDays(i);
+                long capacidade = calendario.minutosDeExpediente(dia);
+                long minutos = ocupados.getOrDefault(dia, 0L);
+                resultado.add(new OcupacaoDiaria(dia, capacidade, minutos, calcularTaxa(minutos, capacidade)));
+            }
+        }
+        return List.copyOf(resultado);
+    }
+
+    private Map<LocalDate, Long> ocupadosPorDia(String profissional, LocalDate inicio, LocalDate fim) {
+        Map<LocalDate, Long> ocupados = new HashMap<>();
+        for (Reserva reserva : reservas.values()) {
+            if (reserva.ativa() && reserva.profissional().equals(profissional)) {
+                LocalDate dia = reserva.horario().inicio().toLocalDate();
+                if (!dia.isBefore(inicio) && !dia.isAfter(fim)) {
+                    ocupados.merge(dia, reserva.horario().duracao().toMinutes(), Long::sum);
+                }
+            }
+        }
+        return ocupados;
+    }
+
+    private static double calcularTaxa(long ocupados, long capacidade) {
+        return capacidade == 0 ? 0.0 : Math.min(1.0, (double) ocupados / capacidade);
     }
 
     private List<Reserva> filtrar(Predicate<Reserva> predicado) {

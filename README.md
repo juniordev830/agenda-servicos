@@ -66,6 +66,20 @@ A referência é uma data e hora local informada pelo consumidor; a consulta
 mantém a grade normal do expediente. Veja a
 [especificação da próxima vaga](docs/specs/003-proximo-horario-a-partir-de.md).
 
+### Ocupação por dia em um período
+
+`agenda.ocupacaoNoPeriodo(profissional, inicio, fim)` devolve uma lista
+imutável em ordem cronológica para **1 a 366 dias**, incluindo ambas as
+datas e dias sem reservas. Cada item contém data, minutos de expediente,
+minutos de reservas ativas e taxa de ocupação de 0 a 1, sem nomes de
+clientes, identificadores de reservas ou preços.
+
+A regra é a mesma dos indicadores diários: feriados e dias sem expediente
+têm capacidade zero e taxa zero. Bloqueios impedem novos agendamentos,
+mas não são descontados dos minutos de expediente, e reservas canceladas
+não contam como ocupação. O relatório usa o expediente e as reservas ativas
+atuais, não reconstrói o estado histórico da agenda.
+
 ## Reagendamento condicional
 
 Use `reagendarSeInalterada(reserva, novoInicio)` quando a mudança depender da
