@@ -242,7 +242,9 @@ public final class AgendaProfissionais {
             throw new IllegalArgumentException("dias fora do limite de busca");
         }
         LocalDate primeiroDia = referencia.toLocalDate();
-        for (int deslocamento = 0; deslocamento < dias; deslocamento++) {
+        long diasRepresentaveis = ChronoUnit.DAYS.between(primeiroDia, LocalDate.MAX) + 1;
+        long limiteDias = Math.min(dias, diasRepresentaveis);
+        for (int deslocamento = 0; deslocamento < limiteDias; deslocamento++) {
             List<Intervalo> livres = horariosLivres(profissional, codigoServico,
                     primeiroDia.plusDays(deslocamento), passo);
             for (Intervalo livre : livres) {

@@ -68,7 +68,8 @@ Sem o profissional, `noPeriodo(periodo)` continua consultando todos.
 Para buscar a próxima vaga sem sugerir horários que já passaram, use
 `proximoHorarioAPartirDe(profissional, servico, referencia, dias, passo)`.
 A referência é uma data e hora local informada pelo consumidor; a consulta
-mantém a grade normal do expediente. Veja a
+mantém a grade normal do expediente e termina na última data representável
+se o período solicitado ultrapassar esse limite. Veja a
 [especificação da próxima vaga](docs/specs/003-proximo-horario-a-partir-de.md).
 
 ### Ocupação por dia em um período
