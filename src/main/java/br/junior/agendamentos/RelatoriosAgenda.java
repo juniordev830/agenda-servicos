@@ -187,6 +187,9 @@ public final class RelatoriosAgenda {
     }
 
     private static String formatar(LocalDateTime data) {
+        if (data.getYear() < 1 || data.getYear() > 9999) {
+            throw new IllegalArgumentException("Ano fora do intervalo exportável em iCalendar (0001 a 9999)");
+        }
         return ICS.format(data);
     }
 

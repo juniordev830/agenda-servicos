@@ -218,4 +218,23 @@ class RelatoriosAgendaTest {
         assertThrows(NullPointerException.class, () -> RelatoriosAgenda.demandaDiaria(null));
         assertThrows(NullPointerException.class, () -> RelatoriosAgenda.porProfissional(null));
     }
+    @Test
+    void icsAceitaApenasAnosComQuatroDigitos() {
+        var ativa = reserva("1", "ana", "Cliente de teste", 9, 2500, AgendaProfissionais.Estado.CONFIRMADA);
+        var origem = new UUID(0, 1);
+
+        for (int ano : new int[]{0, 10_000}) {
+            var inicio = LocalDateTime.of(ano, 1, 1, 9, 0);
+            var fora = ativa.comHorario(new Intervalo(inicio, inicio.plusMinutes(30)));
+            assertThrows(IllegalArgumentException.class, () -> RelatoriosAgenda.ics(List.of(fora), "Teste"));
+            assertThrows(IllegalArgumentException.class, () -> RelatoriosAgenda.icsOcupacao(List.of(fora), origem));
+        }
+        for (int ano : new int[]{1, 9999}) {
+            var inicio = LocalDateTime.of(ano, 1, 1, 9, 0);
+            var valida = ativa.comHorario(new Intervalo(inicio, inicio.plusMinutes(30)));
+            var esperado = String.format(java.util.Locale.ROOT, "DTSTART:%04d0101T090000", ano);
+            assertTrue(RelatoriosAgenda.ics(List.of(valida), "Teste").contains(esperado));
+            assertTrue(RelatoriosAgenda.icsOcupacao(List.of(valida), origem).contains(esperado));
+        }
+    }
 }
