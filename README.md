@@ -156,7 +156,7 @@ O projeto usa JUnit 5 e GitHub Actions. Os testes cobrem validações, conflitos
 ## Limites e decisões
 
 1. A biblioteca **não** persiste reservas nem expõe endpoints HTTP. Os dados existem apenas durante a execução do processo.
-2. Os calendários e reservas usam `LocalDateTime`; o sistema consumidor deve definir e documentar seu fuso horário. O arquivo ICS mantém início e fim da reserva em horário local. O carimbo de emissão (`DTSTAMP`) de cada evento usa UTC, conforme a [RFC 5545](https://www.rfc-editor.org/rfc/rfc5545#section-3.8.7.2).
+2. Os calendários e reservas usam `LocalDateTime`; o sistema consumidor deve definir e documentar seu fuso horário. O arquivo ICS mantém início e fim da reserva em horário local. O exportador ICS aceita anos de 0001 a 9999; datas fora dessa faixa geram erro em vez de um calendário inválido. O carimbo de emissão (`DTSTAMP`) de cada evento usa UTC, conforme a [RFC 5545](https://www.rfc-editor.org/rfc/rfc5545#section-3.8.7.2).
 3. O controle de concorrência é sincronizado em cada instância de `AgendaProfissionais`; não substitui transações de banco de dados entre processos.
 4. Alterar um serviço não modifica preço ou duração de reservas já registradas. Bloqueios adicionados depois de reservas existentes não cancelam automaticamente esses agendamentos.
 5. O percentual de ocupação considera a duração do expediente configurado, sem descontar pausas extraordinárias. O relatório financeiro representa **receita prevista**, não pagamentos recebidos.
