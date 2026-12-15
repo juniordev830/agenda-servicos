@@ -1,6 +1,6 @@
 # Agenda Serviços
 
-**Navegação** · [Funcionalidades](#funcionalidades) · [Exemplo](#exemplo) · [Consulta de agenda por dia](#consulta-de-agenda-por-dia) · [Código e estudo](docs/ENGENHARIA_REVERSA.md)
+**Navegação** · [Funcionalidades](#funcionalidades) · [Primeiros passos](#primeiros-passos) · [Exemplo](#exemplo) · [Consulta de agenda por dia](#consulta-de-agenda-por-dia) · [Código e estudo](docs/ENGENHARIA_REVERSA.md)
 
 Biblioteca de domínio em **Java 17**, sem dependências de produção, para agendamentos de serviços. O módulo original `AgendaService` continua disponível e mantém a mesma API; a expansão adiciona recursos independentes para catálogos, múltiplos profissionais e relatórios.
 
@@ -15,31 +15,65 @@ Biblioteca de domínio em **Java 17**, sem dependências de produção, para age
 - **Consultas e indicadores:** reservas por profissional, cliente, período e dia; ocupação, minutos reservados e receita prevista.
 - **Exportação:** CSV com aspas e mitigação de injeção de fórmulas em planilhas; iCalendar detalhado ou somente com horários ocupados.
 
+## Primeiros passos
+
+Você precisa de **JDK 17** e **Maven 3** no PATH. O projeto é uma biblioteca:
+não inicia um servidor e o JAR não tem comando principal. Na raiz do
+checkout, compile e rode os testes:
+
+```sh
+java -version
+mvn -version
+mvn -B clean verify
+```
+
+O Maven deve indicar que está usando o JDK 17. Na primeira execução, ele
+precisa baixar os plugins e dependências de teste. A compilação gera
+`target/agenda-servicos-0.1.0.jar`; os testes de unidade e integração local
+ficam em `target/surefire-reports/`.
+
+Para experimentar o fluxo completo sem criar um segundo projeto Maven,
+salve o código da próxima seção como `ExemploAgenda.java` fora dos arquivos
+versionados e rode, a partir da raiz do checkout:
+
+```sh
+java --class-path target/agenda-servicos-0.1.0.jar /caminho/para/ExemploAgenda.java
+```
+
+Substitua o caminho pelo local onde salvou o exemplo (use aspas se ele
+tiver espaços). A primeira linha deve ser `5000` (R$ 50,00 previstos); a
+seguir vêm o CSV da reserva fictícia e o calendário em iCalendar.
+
 ## Exemplo
 
 ```java
-var catalogo = new CatalogoServicos();
-catalogo.cadastrar(new Servico("consulta", "Consulta", Duration.ofMinutes(30), 5000));
+import br.junior.agendamentos.*;
+import java.time.*;
 
-var horario = new CalendarioTrabalho();
-horario.definirDiasUteis(LocalTime.of(9, 0), LocalTime.of(17, 0));
+public class ExemploAgenda {
+    public static void main(String[] args) {
+        var catalogo = new CatalogoServicos();
+        catalogo.cadastrar(new Servico("consulta", "Consulta", Duration.ofMinutes(30), 5000));
 
-var agenda = new AgendaProfissionais(catalogo);
-agenda.cadastrarProfissional("profissional-1", horario);
-var reserva = agenda.agendar("profissional-1", "consulta", "Cliente fictício",
-    LocalDateTime.of(2026, 11, 9, 9, 0));
+        var horario = new CalendarioTrabalho();
+        horario.definirDiasUteis(LocalTime.of(9, 0), LocalTime.of(17, 0));
 
-System.out.println(agenda.resumo().faturamentoPrevistoCentavos());
-System.out.println(RelatoriosAgenda.csv(agenda.listar()));
-System.out.println(RelatoriosAgenda.ics(agenda.listar(), "Agenda"));
+        var agenda = new AgendaProfissionais(catalogo);
+        agenda.cadastrarProfissional("profissional-1", horario);
+        var reserva = agenda.agendar("profissional-1", "consulta", "Cliente fictício",
+            LocalDateTime.of(2026, 11, 9, 9, 0));
+
+        System.out.println(agenda.resumo().faturamentoPrevistoCentavos());
+        System.out.println(RelatoriosAgenda.csv(agenda.listar()));
+        System.out.println(RelatoriosAgenda.ics(agenda.listar(), "Agenda"));
+    }
+}
 ```
 
 `RelatoriosAgenda.demandaPorServico(agenda.listar())` conta as reservas
 ativas por código de serviço, sem clientes, preços ou profissionais.
 O mapa é somente leitura, em ordem de código. Para resumir só um período,
 informe as reservas de `agenda.noPeriodo(intervalo)`.
-
-Imports necessários: `br.junior.agendamentos.*`, `java.time.*`.
 
 ## Consulta de agenda por dia
 
