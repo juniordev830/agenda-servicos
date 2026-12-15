@@ -28,6 +28,16 @@ class AgendaProfissionaisTest {
         agenda.cadastrarProfissional("bia", segundo);
     }
 
+    @Test void reagendarParaOMesmoHorarioPreservaSnapshotAtivo() {
+        var inicio = segunda.atTime(9, 0);
+        var original = agenda.agendar("ana", "consulta", "Cliente fictício", inicio);
+
+        assertSame(original, agenda.reagendar(original.id(), inicio));
+        assertSame(original, agenda.reagendarSeInalterada(original, inicio));
+        assertSame(original, agenda.obter(original.id()));
+        assertFalse(agenda.cancelarSeInalterada(original).ativa());
+    }
+
     @Test void ocupacaoNoPeriodoIncluiDiasVaziosSemIdentificarReservas() {
         var terca = segunda.plusDays(1);
         var quarta = segunda.plusDays(2);

@@ -122,6 +122,7 @@ public final class AgendaProfissionais {
         Intervalo intervalo = new Intervalo(novoInicio,
                 novoInicio.plus(anterior.horario().duracao()));
         exigirDisponivel(anterior.profissional(), intervalo, id);
+        if (intervalo.equals(anterior.horario())) return anterior;
         Reserva atualizada = anterior.comHorario(intervalo);
         reservas.put(id, atualizada);
         return atualizada;

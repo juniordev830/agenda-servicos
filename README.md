@@ -91,6 +91,7 @@ Use `reagendarSeInalterada(reserva, novoInicio)` quando a mudança depender da
 reserva consultada. Passe a referência devolvida pela própria agenda. Se
 outro atendimento alterou ou cancelou a reserva, a tentativa falha sem
 substituir essa mudança. Recarregue a reserva antes de tentar novamente.
+Pedir o horário já confirmado preserva o mesmo snapshot se o horário ainda estiver disponível; alterações reais invalidam snapshots antigos.
 Veja os [critérios](docs/specs/004-reagendamento-condicional.md).
 
 Para cancelar a partir de uma ficha consultada, use
