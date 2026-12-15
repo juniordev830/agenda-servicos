@@ -296,6 +296,21 @@ class AgendaProfissionaisTest {
                 "ana", "consulta", segunda, 0, Duration.ofMinutes(30)));
     }
 
+    @Test void proximoHorarioTerminaNaUltimaDataRepresentavel() {
+        var ultimoDia = LocalDate.MAX;
+        var calendario = agenda.calendario("ana");
+        calendario.definirExpediente(ultimoDia.getDayOfWeek(), List.of(
+                new CalendarioTrabalho.Expediente(LocalTime.of(9, 0), LocalTime.of(10, 0))));
+        var passo = Duration.ofMinutes(30);
+
+        assertEquals(ultimoDia.atTime(9, 0),
+                agenda.proximoHorario("ana", "consulta", ultimoDia, 2, passo).orElseThrow().inicio());
+        assertTrue(agenda.proximoHorarioAPartirDe(
+                "ana", "consulta", ultimoDia.atTime(10, 0), 2, passo).isEmpty());
+        calendario.adicionarFeriado(ultimoDia);
+        assertTrue(agenda.proximoHorario("ana", "consulta", ultimoDia, 366, passo).isEmpty());
+    }
+
     @Test void proximoHorarioComReferenciaPreservaLimiteInclusivoEGrade() {
         var meiaHora = Duration.ofMinutes(30);
         var abertura = segunda.atTime(9, 0);
