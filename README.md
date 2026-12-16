@@ -131,6 +131,17 @@ Agendar ou reagendar para uma data cujo fim excede o limite de
 `LocalDateTime` retorna `IllegalArgumentException` sem alterar a agenda.
 Veja os [critérios](docs/specs/004-reagendamento-condicional.md).
 
+Para cobrir uma ausência sem cancelar e recriar o atendimento, use
+`agenda.transferirSeInalterada(reserva, "bia", reserva.horario().inicio())`,
+com `bia` previamente cadastrada. Se o destino estiver disponível, o novo
+registro mantém ID, cliente, serviço, duração e preço; no horário original,
+a agenda do profissional anterior é liberada. O horário pode mudar na mesma
+operação. Se o destino estiver ocupado, fora do expediente ou a reserva tiver
+sido alterada, a tentativa falha sem mover o atendimento. Passe a própria
+reserva devolvida pela agenda (por exemplo, por `agenda.obter(id)`); se ela
+estiver desatualizada, consulte-a novamente antes de tentar. A operação não
+envia avisos nem mantém um histórico separado de transferências.
+
 Para cancelar a partir de uma ficha consultada, use
 `cancelarSeInalterada(reserva)`. A operação devolve o registro cancelado;
 se outro horário já tiver sido salvo (mesmo que depois volte ao anterior),
