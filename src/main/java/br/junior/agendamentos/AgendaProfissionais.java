@@ -1,5 +1,6 @@
 package br.junior.agendamentos;
 
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -98,13 +99,21 @@ public final class AgendaProfissionais {
         if (!catalogo.ativo(codigoServico)) {
             throw new IllegalArgumentException("servico inativo");
         }
-        Intervalo intervalo = new Intervalo(inicio, inicio.plus(servico.duracao()));
+        Intervalo intervalo = intervaloDoAtendimento(inicio, servico.duracao());
         exigirDisponivel(profissional, intervalo, null);
         String id = "RES-" + sequencia.incrementAndGet();
         Reserva reserva = new Reserva(id, profissional, codigoServico, cliente.strip(),
                 intervalo, servico.precoCentavos(), Estado.CONFIRMADA);
         reservas.put(id, reserva);
         return reserva;
+    }
+
+    private static Intervalo intervaloDoAtendimento(LocalDateTime inicio, Duration duracao) {
+        try {
+            return new Intervalo(inicio, inicio.plus(duracao));
+        } catch (DateTimeException e) {
+            throw new IllegalArgumentException("fim do atendimento fora do intervalo de datas suportado", e);
+        }
     }
 
     public synchronized boolean disponivel(String profissional, Intervalo intervalo) {
@@ -119,8 +128,7 @@ public final class AgendaProfissionais {
     public synchronized Reserva reagendar(String id, LocalDateTime novoInicio) {
         Objects.requireNonNull(novoInicio, "novoInicio");
         Reserva anterior = exigirAtiva(id);
-        Intervalo intervalo = new Intervalo(novoInicio,
-                novoInicio.plus(anterior.horario().duracao()));
+        Intervalo intervalo = intervaloDoAtendimento(novoInicio, anterior.horario().duracao());
         exigirDisponivel(anterior.profissional(), intervalo, id);
         if (intervalo.equals(anterior.horario())) return anterior;
         Reserva atualizada = anterior.comHorario(intervalo);
