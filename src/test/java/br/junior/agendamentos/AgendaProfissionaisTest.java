@@ -28,6 +28,20 @@ class AgendaProfissionaisTest {
         agenda.cadastrarProfissional("bia", segundo);
     }
 
+    @Test void horarioComFimForaDoCalendarioNaoAlteraReservasNemSequencia() {
+        var fimDoCalendario = LocalDate.MAX.atTime(23, 45);
+        var erro = assertThrows(IllegalArgumentException.class,
+                () -> agenda.agendar("ana", "consulta", "Cliente fictício", fimDoCalendario));
+        assertEquals("fim do atendimento fora do intervalo de datas suportado", erro.getMessage());
+        assertTrue(agenda.listar().isEmpty());
+
+        var original = agenda.agendar("ana", "consulta", "Cliente fictício", segunda.atTime(9, 0));
+        assertEquals("RES-1", original.id());
+        assertThrows(IllegalArgumentException.class,
+                () -> agenda.reagendarSeInalterada(original, fimDoCalendario));
+        assertSame(original, agenda.obter(original.id()));
+    }
+
     @Test void reagendarParaOMesmoHorarioPreservaSnapshotAtivo() {
         var inicio = segunda.atTime(9, 0);
         var original = agenda.agendar("ana", "consulta", "Cliente fictício", inicio);
