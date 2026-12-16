@@ -146,6 +146,26 @@ public final class AgendaProfissionais {
         return reagendar(exigirSnapshotAtivo(esperada).id(), novoInicio);
     }
 
+    /**
+     * Move uma reserva ativa para outro profissional ou horário mantendo os dados contratados.
+     * Se o snapshot mudou ou o destino não está disponível, a reserva original permanece intacta.
+     */
+    public synchronized Reserva transferirSeInalterada(
+            Reserva esperada, String profissionalDestino, LocalDateTime novoInicio) {
+        validarTexto(profissionalDestino, "profissional");
+        Objects.requireNonNull(novoInicio, "novoInicio");
+        Reserva anterior = exigirSnapshotAtivo(esperada);
+        Intervalo intervalo = intervaloDoAtendimento(novoInicio, anterior.horario().duracao());
+        exigirDisponivel(profissionalDestino, intervalo, anterior.id());
+        if (profissionalDestino.equals(anterior.profissional()) && intervalo.equals(anterior.horario())) {
+            return anterior;
+        }
+        Reserva atualizada = new Reserva(anterior.id(), profissionalDestino, anterior.codigoServico(),
+                anterior.cliente(), intervalo, anterior.precoCentavos(), anterior.estado());
+        reservas.put(anterior.id(), atualizada);
+        return atualizada;
+    }
+
     public synchronized boolean cancelar(String id) {
         Reserva atual = reservas.get(Objects.requireNonNull(id, "id"));
         if (atual == null || !atual.ativa()) {

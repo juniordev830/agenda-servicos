@@ -28,6 +28,42 @@ class AgendaProfissionaisTest {
         agenda.cadastrarProfissional("bia", segundo);
     }
 
+    @Test void transferirMantemDadosDaReservaELiberaHorarioOriginal() {
+        var inicio = segunda.atTime(9, 0);
+        var original = agenda.agendar("ana", "consulta", "Cliente de teste", inicio);
+        var transferida = agenda.transferirSeInalterada(original, "bia", inicio);
+
+        assertEquals(new AgendaProfissionais.Reserva(original.id(), "bia", original.codigoServico(),
+                original.cliente(), original.horario(), original.precoCentavos(), original.estado()), transferida);
+        assertTrue(agenda.disponivel("ana", original.horario()));
+        assertFalse(agenda.disponivel("bia", original.horario()));
+        assertSame(transferida, agenda.transferirSeInalterada(transferida, "bia", inicio));
+        assertThrows(IllegalStateException.class, () -> agenda.cancelarSeInalterada(original));
+    }
+
+    @Test void transferenciaRejeitadaNaoAlteraAgenda() {
+        var inicio = segunda.atTime(9, 0);
+        var original = agenda.agendar("ana", "consulta", "Primeiro", inicio);
+        var destino = agenda.agendar("bia", "retorno", "Segundo", inicio);
+
+        assertThrows(IllegalStateException.class,
+                () -> agenda.transferirSeInalterada(original, "bia", inicio));
+        assertThrows(IllegalArgumentException.class,
+                () -> agenda.transferirSeInalterada(original, "bia", inicio.minusHours(1)));
+        assertThrows(IllegalArgumentException.class,
+                () -> agenda.transferirSeInalterada(original, "inexistente", inicio));
+        assertSame(original, agenda.obter(original.id()));
+        assertSame(destino, agenda.obter(destino.id()));
+        assertEquals(2, agenda.listar().size());
+
+        var transferida = agenda.transferirSeInalterada(original, "bia", inicio.plusHours(1));
+        assertEquals(inicio.plusHours(1), transferida.horario().inicio());
+        assertEquals(original.horario().duracao(), transferida.horario().duracao());
+        agenda.cancelarSeInalterada(transferida);
+        assertThrows(IllegalStateException.class,
+                () -> agenda.transferirSeInalterada(transferida, "ana", inicio));
+    }
+
     @Test void horarioComFimForaDoCalendarioNaoAlteraReservasNemSequencia() {
         var fimDoCalendario = LocalDate.MAX.atTime(23, 45);
         var erro = assertThrows(IllegalArgumentException.class,
