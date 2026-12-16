@@ -106,6 +106,20 @@ mantém a grade normal do expediente e termina na última data representável
 se o período solicitado ultrapassar esse limite. Veja a
 [especificação da próxima vaga](docs/specs/003-proximo-horario-a-partir-de.md).
 
+### Próximos atendimentos confirmados
+
+Para listar, por exemplo, até cinco próximos atendimentos confirmados do profissional do exemplo,
+use o mesmo identificador usado na reserva:
+
+```java
+var referencia = LocalDateTime.of(2026, 11, 9, 9, 0);
+var proximas = RelatoriosAgenda.proximas(agenda.listar(), referencia, 5, "profissional-1");
+```
+
+A data/hora de referência é inclusiva; o filtro vem antes do limite. A versão sem profissional continua consultando
+a agenda geral. Diferentemente das consultas históricas por dia ou período,
+a lista de próximos atendimentos não inclui cancelamentos.
+
 ### Ocupação por dia em um período
 
 `agenda.ocupacaoNoPeriodo(profissional, inicio, fim)` devolve uma lista

@@ -211,6 +211,29 @@ class RelatoriosAgendaTest {
                 lista, segunda.atTime(8, 0), 10001));
     }
 
+    @Test void proximasPorProfissionalFiltraAntesDoLimiteSemAlterarConsultaGeral() {
+        var confirmada = AgendaProfissionais.Estado.CONFIRMADA;
+        var lista = List.of(
+                reserva("z", "ana", "Cliente teste", 10, 100, confirmada),
+                reserva("passada", "ana", "Cliente teste", 8, 100, confirmada),
+                reserva("bia", "bia", "Cliente teste", 9, 100, confirmada),
+                reserva("cancelada", "ana", "Cliente teste", 9, 100, AgendaProfissionais.Estado.CANCELADA),
+                reserva("a", "ana", "Cliente teste", 10, 100, confirmada));
+        var referencia = segunda.atTime(9, 0);
+        var filtradas = RelatoriosAgenda.proximas(lista, referencia, 1, "ana");
+        assertEquals(List.of("a"), filtradas.stream().map(r -> r.id()).toList());
+        assertEquals(List.of("bia"), RelatoriosAgenda.proximas(lista, referencia, 1)
+                .stream().map(r -> r.id()).toList());
+        assertTrue(RelatoriosAgenda.proximas(lista, referencia, 2, "carla").isEmpty());
+        assertTrue(RelatoriosAgenda.proximas(lista, referencia, 0, "ana").isEmpty());
+        assertThrows(UnsupportedOperationException.class, filtradas::clear);
+        assertThrows(IllegalArgumentException.class,
+                () -> RelatoriosAgenda.proximas(lista, referencia, 1, " "));
+        assertThrows(NullPointerException.class,
+                () -> RelatoriosAgenda.proximas(lista, referencia, 1, null));
+        assertEquals(5, lista.size());
+    }
+
     @Test void entradasNulasSaoRejeitadas() {
         assertThrows(NullPointerException.class, () -> RelatoriosAgenda.csv(null));
         assertThrows(NullPointerException.class, () -> RelatoriosAgenda.ics(null, "agenda"));

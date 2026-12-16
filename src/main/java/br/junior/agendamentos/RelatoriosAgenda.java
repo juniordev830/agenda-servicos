@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /** Relatórios imutáveis e exportação de agenda para planilhas e calendários. */
 public final class RelatoriosAgenda {
@@ -200,6 +201,23 @@ public final class RelatoriosAgenda {
 
     public static List<AgendaProfissionais.Reserva> proximas(
             List<AgendaProfissionais.Reserva> reservas, LocalDateTime referencia, int limite) {
+        return proximasFiltradas(reservas, referencia, limite, r -> true);
+    }
+
+    /** Retorna as próximas reservas ativas do profissional, a partir da referência inclusive. */
+    public static List<AgendaProfissionais.Reserva> proximas(
+            List<AgendaProfissionais.Reserva> reservas, LocalDateTime referencia, int limite,
+            String profissional) {
+        Objects.requireNonNull(profissional, "profissional");
+        if (profissional.isBlank()) {
+            throw new IllegalArgumentException("profissional vazio");
+        }
+        return proximasFiltradas(reservas, referencia, limite, r -> profissional.equals(r.profissional()));
+    }
+
+    private static List<AgendaProfissionais.Reserva> proximasFiltradas(
+            List<AgendaProfissionais.Reserva> reservas, LocalDateTime referencia, int limite,
+            Predicate<AgendaProfissionais.Reserva> filtro) {
         Objects.requireNonNull(reservas, "reservas");
         Objects.requireNonNull(referencia, "referencia");
         if (limite < 0 || limite > 10_000) {
@@ -207,6 +225,7 @@ public final class RelatoriosAgenda {
         }
         return reservas.stream().filter(AgendaProfissionais.Reserva::ativa)
                 .filter(r -> !r.horario().inicio().isBefore(referencia))
+                .filter(filtro)
                 .sorted(Comparator.comparing((AgendaProfissionais.Reserva r) -> r.horario().inicio())
                         .thenComparing(AgendaProfissionais.Reserva::id))
                 .limit(limite).toList();
