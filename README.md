@@ -15,6 +15,24 @@ Biblioteca de domínio em **Java 17**, sem dependências de produção, para age
 - **Consultas e indicadores:** reservas por profissional, cliente, período e dia; ocupação, minutos reservados e receita prevista.
 - **Exportação:** CSV com aspas e mitigação de injeção de fórmulas em planilhas; iCalendar detalhado ou somente com horários ocupados.
 
+## Arquitetura da biblioteca
+
+```mermaid
+flowchart TD
+    app["Aplicação Java consumidora"] --> legado["AgendaService: agenda original"]
+    app --> agenda["AgendaProfissionais: reservas e consultas"]
+    catalogo["CatalogoServicos: duração e preço"] --> agenda
+    expediente["CalendarioTrabalho: expediente e bloqueios"] --> agenda
+    agenda --> lista["Lista de reservas"]
+    lista --> relatorio["RelatoriosAgenda: CSV e iCalendar"]
+```
+
+O [módulo original](src/main/java/br/junior/agendamentos/AgendaService.java)
+permanece independente. A [agenda multiprofissional](src/main/java/br/junior/agendamentos/AgendaProfissionais.java)
+consulta o catálogo e o calendário para validar reservas. A aplicação passa
+uma lista de reservas ao [exportador](src/main/java/br/junior/agendamentos/RelatoriosAgenda.java):
+essa etapa gera texto sem alterar a agenda.
+
 ## Primeiros passos
 
 Você precisa de **JDK 17** e **Maven 3** no PATH. O projeto é uma biblioteca:
