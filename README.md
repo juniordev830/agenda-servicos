@@ -19,13 +19,47 @@ Biblioteca de domínio em **Java 17**, sem dependências de produção, para age
 
 ```mermaid
 flowchart TD
-    app["Aplicação Java consumidora"] --> legado["AgendaService: agenda original"]
-    app --> agenda["AgendaProfissionais: reservas e consultas"]
-    catalogo["CatalogoServicos: duração e preço"] --> agenda
-    expediente["CalendarioTrabalho: expediente e bloqueios"] --> agenda
-    agenda --> lista["Lista de reservas"]
-    lista --> relatorio["RelatoriosAgenda: CSV e iCalendar"]
+    subgraph uso["Uso da biblioteca"]
+        cliente("Aplicação Java cliente<br/>API pública da biblioteca")
+    end
+    subgraph modelos["Configuração da agenda"]
+        catalogo("Duração e preço<br/>CatalogoServicos.java")
+        expediente("Expediente e bloqueios<br/>CalendarioTrabalho.java")
+    end
+    subgraph dominio["Agendamento em memória"]
+        legado("Agenda original<br/>AgendaService.java")
+        reservas("Agenda por profissional<br/>AgendaProfissionais.java")
+    end
+    subgraph saidas["Relatórios e integração"]
+        relatorio("Indicadores, CSV e ICS<br/>RelatoriosAgenda.java")
+        webhook("Confirmação por HTTP local<br/>WebhookAgendaLocal.java")
+    end
+
+    cliente -->|usa API original| legado
+    cliente -->|reserva e consulta| reservas
+    reservas -->|consulta o serviço| catalogo
+    reservas -->|verifica disponibilidade| expediente
+    reservas -->|expõe reservas para exportar| relatorio
+    reservas -.->|reserva confirmada, via aplicação| webhook
+
+    classDef consumidor fill:#DCECFB,stroke:#587B9A,color:#172C42
+    classDef configuracao fill:#DDF2E6,stroke:#498467,color:#193B2C
+    classDef agenda fill:#FBE8D7,stroke:#A07146,color:#462D1A
+    classDef exportacao fill:#F7DFE8,stroke:#9B6280,color:#43243A
+    class cliente consumidor
+    class catalogo,expediente configuracao
+    class legado,reservas agenda
+    class relatorio,webhook exportacao
+    style uso fill:#F0F7FD,stroke:#587B9A,color:#172C42,rx:12,ry:12
+    style modelos fill:#EFF8F2,stroke:#498467,color:#193B2C,rx:12,ry:12
+    style dominio fill:#FFF4E8,stroke:#A07146,color:#462D1A,rx:12,ry:12
+    style saidas fill:#FDF1F5,stroke:#9B6280,color:#43243A,rx:12,ry:12
 ```
+
+Fontes do mapa: [catálogo](src/main/java/br/junior/agendamentos/CatalogoServicos.java),
+[expediente](src/main/java/br/junior/agendamentos/CalendarioTrabalho.java) e
+[webhook opcional](src/main/java/br/junior/agendamentos/WebhookAgendaLocal.java). A aplicação
+chama o webhook separadamente: a agenda não dispara requisições.
 
 O [módulo original](src/main/java/br/junior/agendamentos/AgendaService.java)
 permanece independente. A [agenda multiprofissional](src/main/java/br/junior/agendamentos/AgendaProfissionais.java)
