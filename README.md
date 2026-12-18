@@ -15,33 +15,36 @@ Biblioteca de domínio em **Java 17**, sem dependências de produção, para age
 - **Consultas e indicadores:** reservas por profissional, cliente, período e dia; ocupação, minutos reservados e receita prevista.
 - **Exportação:** CSV com aspas e mitigação de injeção de fórmulas em planilhas; iCalendar detalhado ou somente com horários ocupados.
 
+<!-- mapa-arquitetura: referencia-2026-12-17 -->
 ## Arquitetura da biblioteca
 
 ```mermaid
 flowchart TD
-    subgraph uso["Uso da biblioteca"]
-        cliente("Aplicação Java cliente<br/>API pública da biblioteca")
-    end
-    subgraph modelos["Configuração da agenda"]
-        catalogo("Duração e preço<br/>CatalogoServicos.java")
-        expediente("Expediente e bloqueios<br/>CalendarioTrabalho.java")
-    end
-    subgraph dominio["Agendamento em memória"]
-        legado("Agenda original<br/>AgendaService.java")
-        reservas("Agenda por profissional<br/>AgendaProfissionais.java")
-    end
-    subgraph saidas["Relatórios e integração"]
-        relatorio("Indicadores, CSV e ICS<br/>RelatoriosAgenda.java")
-        webhook("Confirmação por HTTP local<br/>WebhookAgendaLocal.java")
-    end
+    subgraph MAPA["Fluxo do projeto"]
+        subgraph uso["Uso da biblioteca"]
+            cliente("Aplicação Java cliente<br/>API pública da biblioteca")
+        end
+        subgraph modelos["Configuração da agenda"]
+            catalogo("Duração e preço<br/>CatalogoServicos.java")
+            expediente("Expediente e bloqueios<br/>CalendarioTrabalho.java")
+        end
+        subgraph dominio["Agendamento em memória"]
+            legado("Agenda original<br/>AgendaService.java")
+            reservas("Agenda por profissional<br/>AgendaProfissionais.java")
+        end
+        subgraph saidas["Relatórios e integração"]
+            relatorio("Indicadores, CSV e ICS<br/>RelatoriosAgenda.java")
+            webhook("Confirmação por HTTP local<br/>WebhookAgendaLocal.java")
+        end
 
-    cliente -->|usa API original| legado
-    cliente -->|reserva e consulta| reservas
-    reservas -->|consulta o serviço| catalogo
-    reservas -->|verifica disponibilidade| expediente
-    reservas -->|expõe reservas para exportar| relatorio
-    reservas -.->|reserva confirmada, via aplicação| webhook
+        cliente -->|usa API original| legado
+        cliente -->|reserva e consulta| reservas
+        reservas -->|consulta o serviço| catalogo
+        reservas -->|verifica disponibilidade| expediente
+        reservas -->|expõe reservas para exportar| relatorio
+        reservas -.->|reserva confirmada, via aplicação| webhook
 
+    end
     classDef consumidor fill:#DCECFB,stroke:#587B9A,color:#172C42
     classDef configuracao fill:#DDF2E6,stroke:#498467,color:#193B2C
     classDef agenda fill:#FBE8D7,stroke:#A07146,color:#462D1A
@@ -54,6 +57,7 @@ flowchart TD
     style modelos fill:#EFF8F2,stroke:#498467,color:#193B2C,rx:12,ry:12
     style dominio fill:#FFF4E8,stroke:#A07146,color:#462D1A,rx:12,ry:12
     style saidas fill:#FDF1F5,stroke:#9B6280,color:#43243A,rx:12,ry:12
+    style MAPA fill:#e4e8fb,stroke:#9b8cba,color:#232642
 ```
 
 Fontes do mapa: [catálogo](src/main/java/br/junior/agendamentos/CatalogoServicos.java),
