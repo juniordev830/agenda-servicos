@@ -37,12 +37,16 @@ flowchart TD
             webhook("Confirmação por HTTP local<br/>WebhookAgendaLocal.java")
         end
 
-        cliente -->|usa API original| legado
-        cliente -->|reserva e consulta| reservas
-        reservas -->|consulta o serviço| catalogo
-        reservas -->|verifica disponibilidade| expediente
-        reservas -->|expõe reservas para exportar| relatorio
-        reservas -.->|reserva confirmada, via aplicação| webhook
+        cliente -->|API original| legado
+        cliente -->|reserva / consulta| reservas
+        reservas -->|serviço| catalogo
+        reservas -->|disponibilidade| expediente
+        reservas -.->|dados via cliente| relatorio
+        cliente -.->|chamada opcional| webhook
+        legado ~~~ reservas
+        catalogo ~~~ expediente
+        expediente ~~~ relatorio
+        relatorio ~~~ webhook
 
     end
     classDef consumidor fill:#DCECFB,stroke:#587B9A,color:#172C42
@@ -57,7 +61,8 @@ flowchart TD
     style modelos fill:#EFF8F2,stroke:#498467,color:#193B2C,rx:12,ry:12
     style dominio fill:#FFF4E8,stroke:#A07146,color:#462D1A,rx:12,ry:12
     style saidas fill:#FDF1F5,stroke:#9B6280,color:#43243A,rx:12,ry:12
-    style MAPA fill:#e4e8fb,stroke:#9b8cba,color:#232642
+    style MAPA fill:#e4e8fb,stroke:#9b8cba,color:#232642,rx:14,ry:14
+    linkStyle default stroke:#51466e,stroke-width:2px
 ```
 
 Fontes do mapa: [catálogo](src/main/java/br/junior/agendamentos/CatalogoServicos.java),
@@ -130,6 +135,13 @@ public class ExemploAgenda {
 ativas por código de serviço, sem clientes, preços ou profissionais.
 O mapa é somente leitura, em ordem de código. Para resumir só um período,
 informe as reservas de `agenda.noPeriodo(intervalo)`.
+
+Para comparar a demanda por dia da semana, use
+`RelatoriosAgenda.demandaPorDiaDaSemana(agenda.listar())`. A contagem usa o
+dia local de início de cada reserva ativa (mesmo se terminar no dia seguinte),
+omite dias sem reservas e ordena de segunda a domingo. Não mede horas ocupadas,
+não inclui cancelamentos, nomes, profissionais ou valores. Para restringir
+o período, passe a lista de `agenda.noPeriodo(intervalo)`.
 
 ## Consulta de agenda por dia
 
@@ -273,11 +285,11 @@ O projeto usa JUnit 5 e GitHub Actions. Os testes cobrem validações, conflitos
 ## Limites e decisões
 
 1. A biblioteca **não** persiste reservas nem expõe endpoints HTTP. Os dados existem apenas durante a execução do processo.
-2. Os calendários e reservas usam `LocalDateTime`; o sistema consumidor deve definir e documentar seu fuso horário. O arquivo ICS mantém início e fim da reserva em horário local. O exportador ICS aceita anos de 0001 a 9999; datas fora dessa faixa geram erro em vez de um calendário inválido. O carimbo de emissão (`DTSTAMP`) de cada evento usa UTC, conforme a [RFC 5545](https://www.rfc-editor.org/rfc/rfc5545#section-3.8.7.2).
+2. Os calendários e reservas usam `LocalDateTime`; o sistema consumidor deve definir e documentar seu fuso horário. O arquivo ICS mantém início e fim da reserva em horário local. O exportador ICS aceita anos de 0001 a 9999; datas fora dessa faixa geram erro em vez de um calendário inválido. Datas com frações de segundo e identificadores de evento repetidos são recusados, evitando apresentar um período truncado ou eventos ambíguos. O carimbo de emissão (`DTSTAMP`) de cada evento usa UTC, conforme a [RFC 5545](https://www.rfc-editor.org/rfc/rfc5545#section-3.8.7.2).
 3. O controle de concorrência é sincronizado em cada instância de `AgendaProfissionais`; não substitui transações de banco de dados entre processos.
 4. Alterar um serviço não modifica preço ou duração de reservas já registradas. Bloqueios adicionados depois de reservas existentes não cancelam automaticamente esses agendamentos.
 5. O percentual de ocupação considera a duração do expediente configurado, sem descontar pausas extraordinárias. O relatório financeiro representa **receita prevista**, não pagamentos recebidos.
-6. O CSV exportado é para planilhas; não é um formato de backup/importação. Evite exportar dados pessoais sem base legal e controle de acesso.
+6. O CSV e o ICS recusam caracteres Unicode incompletos nos campos que seriam codificados (inclusive o ID usado para gerar o UID de ocupação), sem modificar as reservas. A exportação de ocupação não lê o nome do cliente para gerar o texto. O CSV exportado é para planilhas; não é um formato de backup/importação. Evite exportar dados pessoais sem base legal e controle de acesso.
 
 O módulo original de agendamento simples continua em `AgendaService` e `Agendamento`, sem mudança de comportamento. Todos os exemplos usam dados fictícios.
 

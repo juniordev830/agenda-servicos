@@ -2,6 +2,7 @@ package br.junior.agendamentos;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -9,6 +10,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,6 +74,18 @@ public final class RelatoriosAgenda {
         return Collections.unmodifiableMap(contagens);
     }
 
+    /** Conta reservas ativas pelo dia da semana do início (não por horas ocupadas). */
+    public static Map<DayOfWeek, Long> demandaPorDiaDaSemana(List<AgendaProfissionais.Reserva> reservas) {
+        Objects.requireNonNull(reservas, "reservas");
+        Map<DayOfWeek, Long> contagens = new TreeMap<>();
+        for (AgendaProfissionais.Reserva reserva : reservas) {
+            if (reserva.ativa()) {
+                contagens.merge(reserva.horario().inicio().getDayOfWeek(), 1L, Long::sum);
+            }
+        }
+        return Collections.unmodifiableMap(contagens);
+    }
+
     /** Conta reservas ativas por código de serviço, sem detalhes das reservas. */
     public static Map<String, Long> demandaPorServico(List<AgendaProfissionais.Reserva> reservas) {
         Objects.requireNonNull(reservas, "reservas");
@@ -105,6 +120,7 @@ public final class RelatoriosAgenda {
      * Aspas, quebras de linha e vírgulas seguem a codificação CSV RFC 4180.
      */
     private static String csvCampo(String valor) {
+        validarUnicode(valor);
         String seguro = valor;
         if (!seguro.isEmpty() && "=+-@\t\r".indexOf(seguro.charAt(0)) >= 0) {
             seguro = "'" + seguro;
@@ -142,6 +158,7 @@ public final class RelatoriosAgenda {
         saida.append("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Agenda Servicos//PT-BR\r\n");
         saida.append("CALSCALE:GREGORIAN\r\n");
         linhaIcs(saida, "X-WR-CALNAME:" + escaparIcs(nomeCalendario));
+        Set<String> uids = new HashSet<>();
         for (AgendaProfissionais.Reserva reserva : reservas) {
             if (!reserva.ativa()) {
                 continue;
@@ -149,6 +166,9 @@ public final class RelatoriosAgenda {
             saida.append("BEGIN:VEVENT\r\n");
             String uid = origemOcupacao == null ? escaparIcs(reserva.id()) + "@agenda-servicos"
                     : uuidOcupacao(origemOcupacao, reserva.id()) + "@ocupacao.agenda-servicos";
+            if (!uids.add(uid)) {
+                throw new IllegalArgumentException("Calendário contém identificadores de eventos duplicados");
+            }
             linhaIcs(saida, "UID:" + uid);
             linhaIcs(saida, "DTSTAMP:" + carimboEmissao);
             linhaIcs(saida, "DTSTART:" + formatar(reserva.horario().inicio()));
@@ -167,6 +187,7 @@ public final class RelatoriosAgenda {
     }
 
     private static UUID uuidOcupacao(UUID origem, String reservaId) {
+        validarUnicode(reservaId);
         return UUID.nameUUIDFromBytes((origem.toString() + ":" + reservaId).getBytes(StandardCharsets.UTF_8));
     }
 
@@ -191,10 +212,21 @@ public final class RelatoriosAgenda {
         if (data.getYear() < 1 || data.getYear() > 9999) {
             throw new IllegalArgumentException("Ano fora do intervalo exportável em iCalendar (0001 a 9999)");
         }
+        if (data.getNano() != 0) {
+            throw new IllegalArgumentException("iCalendar requer horários com precisão de segundos inteiros");
+        }
         return ICS.format(data);
     }
 
+    // Do not replace unpaired UTF-16 surrogates silently when encoding UTF-8.
+    private static void validarUnicode(String valor) {
+        if (!StandardCharsets.UTF_8.newEncoder().canEncode(valor)) {
+            throw new IllegalArgumentException("Texto com caractere Unicode incompleto na exportação");
+        }
+    }
+
     private static String escaparIcs(String valor) {
+        validarUnicode(valor);
         return valor.replace("\\", "\\\\").replace("\r", "")
                 .replace("\n", "\\n").replace(",", "\\,").replace(";", "\\;");
     }
