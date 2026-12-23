@@ -22,6 +22,20 @@ class RelatoriosAgendaTest {
                 new Intervalo(inicio, inicio.plus(Duration.ofMinutes(30))), preco, estado);
     }
 
+    @Test void demandaSemanalPorDiaDaSemanaContaIniciosEIgnoraCanceladas() {
+        var a = reserva("1", "ana", "Cliente A", 9, 100, AgendaProfissionais.Estado.CONFIRMADA);
+        var b = reserva("2", "bia", "Cliente B", 10, 200, AgendaProfissionais.Estado.CONFIRMADA);
+        var outroDia = a.comHorario(new Intervalo(segunda.plusDays(6).atTime(23, 50),
+                segunda.plusDays(7).atTime(0, 20)));
+        var contagens = RelatoriosAgenda.demandaPorDiaDaSemana(List.of(outroDia, a, b, b.cancelar()));
+        assertEquals(List.of(java.time.DayOfWeek.MONDAY, java.time.DayOfWeek.SUNDAY),
+                List.copyOf(contagens.keySet()));
+        assertEquals(2L, contagens.get(java.time.DayOfWeek.MONDAY));
+        assertEquals(1L, contagens.get(java.time.DayOfWeek.SUNDAY));
+        assertTrue(RelatoriosAgenda.demandaPorDiaDaSemana(List.of(b.cancelar())).isEmpty());
+        assertThrows(UnsupportedOperationException.class, contagens::clear);
+    }
+
     @Test void agrupamentoConsideraSomenteReceitaConfirmada() {
         var uma = reserva("1", "ana", "Maria", 9, 2500, AgendaProfissionais.Estado.CONFIRMADA);
         var duas = reserva("2", "ana", "Pedro", 10, 3000, AgendaProfissionais.Estado.CANCELADA);
@@ -179,6 +193,50 @@ class RelatoriosAgendaTest {
         assertNotEquals(identidade, uid(RelatoriosAgenda.icsOcupacao(List.of(ativa), origemB)));
         assertNotEquals(identidade, uid(RelatoriosAgenda.icsOcupacao(List.of(outra), origemA)));
         assertThrows(NullPointerException.class, () -> RelatoriosAgenda.icsOcupacao(List.of(ativa), null));
+    }
+
+    @Test void calendarioRecusaUidDuplicadoSemExporId() {
+        var ativa = reserva("id-ficticio", "ana", "Cliente A", 9, 100,
+                AgendaProfissionais.Estado.CONFIRMADA);
+        var movida = ativa.comHorario(new Intervalo(segunda.atTime(10, 0), segunda.atTime(10, 30)));
+        var origem = UUID.fromString("153171cd-cff2-48bc-90ae-75a4581c2c53");
+        var dados = List.of(ativa, movida);
+        var erro = assertThrows(IllegalArgumentException.class,
+                () -> RelatoriosAgenda.ics(dados, "Teste"));
+        assertFalse(erro.getMessage().contains("id-ficticio"));
+        assertThrows(IllegalArgumentException.class, () -> RelatoriosAgenda.icsOcupacao(dados, origem));
+        assertEquals(1, RelatoriosAgenda.ics(List.of(ativa, ativa.cancelar()), "Teste")
+                .lines().filter(l -> l.equals("BEGIN:VEVENT")).count());
+    }
+
+    @Test void calendarioNaoTruncaFracoesDeSegundo() {
+        var ativa = reserva("1", "ana", "Cliente A", 9, 100, AgendaProfissionais.Estado.CONFIRMADA);
+        var inicio = segunda.atTime(9, 0);
+        var curto = ativa.comHorario(new Intervalo(inicio.plusNanos(1), inicio.plusNanos(100)));
+        var fracaoFim = ativa.comHorario(new Intervalo(inicio, inicio.plusMinutes(1).plusNanos(1)));
+        for (var r : List.of(curto, fracaoFim)) {
+            assertThrows(IllegalArgumentException.class, () -> RelatoriosAgenda.ics(List.of(r), "Teste"));
+            assertThrows(IllegalArgumentException.class,
+                    () -> RelatoriosAgenda.icsOcupacao(List.of(r), UUID.randomUUID()));
+        }
+        assertTrue(RelatoriosAgenda.ics(List.of(ativa), "Teste").contains("DTSTART:20261109T090000"));
+    }
+
+    @Test void exportacaoRecusaTextoUtf16IncompletoSemModificarReservas() {
+        var ruim = reserva("1", "ana", "Nome " + (char) 0xD800, 9, 100,
+                AgendaProfissionais.Estado.CONFIRMADA);
+        assertThrows(IllegalArgumentException.class, () -> RelatoriosAgenda.csv(List.of(ruim)));
+        assertThrows(IllegalArgumentException.class, () -> RelatoriosAgenda.ics(List.of(ruim), "Teste"));
+        assertThrows(IllegalArgumentException.class, () -> RelatoriosAgenda.ics(List.of(), "Agenda " + (char) 0xDFFF));
+        // The private projection does not encode the excluded customer name.
+        assertTrue(RelatoriosAgenda.icsOcupacao(List.of(ruim), UUID.randomUUID()).contains("SUMMARY:Ocupado"));
+        var id = reserva("ID" + (char) 0xD800, "ana", "Cliente", 9, 100,
+                AgendaProfissionais.Estado.CONFIRMADA);
+        assertThrows(IllegalArgumentException.class, () -> RelatoriosAgenda.icsOcupacao(List.of(id), UUID.randomUUID()));
+        assertTrue(ruim.cliente().endsWith(String.valueOf((char) 0xD800)));
+        var boa = reserva("2", "ana", "Café 🌻", 9, 100, AgendaProfissionais.Estado.CONFIRMADA);
+        assertTrue(RelatoriosAgenda.csv(List.of(boa)).contains("Café 🌻"));
+        assertTrue(RelatoriosAgenda.ics(List.of(boa), "Teste").contains("Café 🌻"));
     }
 
     private static String uid(String ics) {
