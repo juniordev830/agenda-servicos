@@ -274,6 +274,13 @@ desfaz a reserva em caso de falha. É um piloto local com dados fictícios,
 não uma integração de produção. Veja a
 [especificação](docs/specs/001-webhook-local.md).
 
+## Candidato de distribuição interna
+
+Consulte o [guia do candidato 0.1.0](docs/CANDIDATO.md) para gerar e verificar
+um ZIP reproduzível de fontes e executar um consumidor real com JDK 17.
+O candidato não é uma distribuição comercial licenciada; os direitos autorais
+ainda precisam de definição antes de redistribuição.
+
 ## Testes e CI
 
 ```sh
@@ -289,7 +296,7 @@ O projeto usa JUnit 5 e GitHub Actions. Os testes cobrem validações, conflitos
 3. O controle de concorrência é sincronizado em cada instância de `AgendaProfissionais`; não substitui transações de banco de dados entre processos.
 4. Alterar um serviço não modifica preço ou duração de reservas já registradas. Bloqueios adicionados depois de reservas existentes não cancelam automaticamente esses agendamentos.
 5. O percentual de ocupação considera a duração do expediente configurado, sem descontar pausas extraordinárias. O relatório financeiro representa **receita prevista**, não pagamentos recebidos.
-6. O CSV e o ICS recusam caracteres Unicode incompletos nos campos que seriam codificados (inclusive o ID usado para gerar o UID de ocupação), sem modificar as reservas. A exportação de ocupação não lê o nome do cliente para gerar o texto. O CSV exportado é para planilhas; não é um formato de backup/importação. Evite exportar dados pessoais sem base legal e controle de acesso.
+6. O CSV e o ICS recusam caracteres Unicode incompletos nos campos que seriam codificados (inclusive o ID usado para gerar o UID de ocupação), sem modificar as reservas. O ICS também recusa controles ASCII proibidos pela RFC 5545, sem revelar o conteúdo inválido. A exportação de ocupação não lê o nome do cliente para gerar o texto. O CSV exportado é para planilhas; não é um formato de backup/importação. Evite exportar dados pessoais sem base legal e controle de acesso.
 
 O módulo original de agendamento simples continua em `AgendaService` e `Agendamento`, sem mudança de comportamento. Todos os exemplos usam dados fictícios.
 

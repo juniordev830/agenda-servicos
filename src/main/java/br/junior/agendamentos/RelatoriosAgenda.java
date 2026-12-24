@@ -227,6 +227,14 @@ public final class RelatoriosAgenda {
 
     private static String escaparIcs(String valor) {
         validarUnicode(valor);
+        // RFC 5545, sections 3.1 and 3.3.11: HTAB is permitted; CR/LF
+        // are handled by the existing newline escape. Reject other ASCII controls.
+        for (int i = 0; i < valor.length(); i++) {
+            char c = valor.charAt(i);
+            if ((c < 32 && c != '\t' && c != '\r' && c != '\n') || c == 127) {
+                throw new IllegalArgumentException("Caractere de controle não permitido em iCalendar");
+            }
+        }
         return valor.replace("\\", "\\\\").replace("\r", "")
                 .replace("\n", "\\n").replace(",", "\\,").replace(";", "\\;");
     }
