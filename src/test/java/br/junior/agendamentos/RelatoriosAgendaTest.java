@@ -239,6 +239,23 @@ class RelatoriosAgendaTest {
         assertTrue(RelatoriosAgenda.ics(List.of(boa), "Teste").contains("Café 🌻"));
     }
 
+    @Test void icsRecusaControlesProibidosSemExporDados() {
+        for (char controle : new char[]{0, 8, 11, 12, 27, 31, 127}) {
+            var ruim = reserva("1", "ana", "Cliente " + controle + " privado", 9, 100,
+                    AgendaProfissionais.Estado.CONFIRMADA);
+            var erro = assertThrows(IllegalArgumentException.class,
+                    () -> RelatoriosAgenda.ics(List.of(ruim), "Teste"));
+            assertFalse(erro.getMessage().contains("privado"));
+            assertThrows(IllegalArgumentException.class,
+                    () -> RelatoriosAgenda.ics(List.of(), "Agenda " + controle + " privada"));
+            assertTrue(RelatoriosAgenda.icsOcupacao(List.of(ruim), UUID.randomUUID()).contains("SUMMARY:Ocupado"));
+            assertTrue(ruim.cliente().contains(String.valueOf(controle)));
+        }
+        var boa = reserva("2", "ana", "Café\tLinha\r\nNova", 9, 100,
+                AgendaProfissionais.Estado.CONFIRMADA);
+        assertTrue(RelatoriosAgenda.ics(List.of(boa), "Teste").contains("Café\tLinha\\nNova"));
+    }
+
     private static String uid(String ics) {
         return ics.lines().filter(linha -> linha.startsWith("UID:")).findFirst().orElseThrow();
     }
