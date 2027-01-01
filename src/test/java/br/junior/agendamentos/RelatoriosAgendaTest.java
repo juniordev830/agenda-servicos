@@ -22,6 +22,77 @@ class RelatoriosAgendaTest {
                 new Intervalo(inicio, inicio.plus(Duration.ofMinutes(30))), preco, estado);
     }
 
+    @Test void cargaNoPeriodoRecortaEUneIntervalosSobrepostos() {
+        var ativa = reserva("id-privado", "profissional-privado", "cliente-privado",
+                9, 100, AgendaProfissionais.Estado.CONFIRMADA);
+        var janela = new Intervalo(segunda.atTime(9, 10), segunda.atTime(11, 0));
+        var sobreposta = ativa.comHorario(new Intervalo(segunda.atTime(9, 20), segunda.atTime(10, 0)));
+        var consecutiva = ativa.comHorario(new Intervalo(segunda.atTime(10, 0), segunda.atTime(10, 15)));
+        var separada = ativa.comHorario(new Intervalo(segunda.atTime(10, 30), segunda.atTime(11, 30)));
+        var tocaFim = ativa.comHorario(new Intervalo(segunda.atTime(11, 0), segunda.atTime(11, 30)));
+        var tocaInicio = ativa.comHorario(new Intervalo(segunda.atTime(8, 0), segunda.atTime(9, 10)));
+        var entrada = List.of(separada, tocaFim, sobreposta, consecutiva, ativa, tocaInicio, separada.cancelar());
+        var carga = RelatoriosAgenda.cargaNoPeriodo(entrada, janela);
+        assertEquals(new RelatoriosAgenda.CargaPeriodo(4, Duration.ofMinutes(105),
+                Duration.ofMinutes(95), Duration.ofMinutes(15)), carga);
+        assertFalse(carga.toString().contains("privado"));
+        assertEquals(7, entrada.size());
+        assertTrue(ativa.ativa());
+    }
+
+    @Test void cargaNoPeriodoVaziaExtremaEPrecisao() {
+        var janela = new Intervalo(segunda.atTime(23, 59, 59, 500_000_000),
+                segunda.plusDays(1).atTime(0, 0, 1));
+        var ativa = reserva("1", "ana", "Cliente fictício", 9, 100,
+                AgendaProfissionais.Estado.CONFIRMADA).comHorario(new Intervalo(
+                        segunda.atTime(23, 0), segunda.plusDays(1).atTime(0, 0)));
+        assertEquals(new RelatoriosAgenda.CargaPeriodo(1, Duration.ofMillis(500),
+                Duration.ofMillis(500), Duration.ofSeconds(1)),
+                RelatoriosAgenda.cargaNoPeriodo(List.of(ativa), janela));
+        assertEquals(new RelatoriosAgenda.CargaPeriodo(0, Duration.ZERO, Duration.ZERO, janela.duracao()),
+                RelatoriosAgenda.cargaNoPeriodo(List.of(ativa.cancelar()), janela));
+        assertThrows(NullPointerException.class, () -> RelatoriosAgenda.cargaNoPeriodo(
+                java.util.Arrays.asList(ativa, null), janela));
+        assertThrows(NullPointerException.class, () -> RelatoriosAgenda.cargaNoPeriodo(List.of(), null));
+    }
+
+    @Test void resumoMensalPorInicioIncluiCanceladasSemExporIdentidades() {
+        var ativa = reserva("id-privado", "profissional-privado", "cliente-privado",
+                9, 2500, AgendaProfissionais.Estado.CONFIRMADA);
+        var virada = ativa.comHorario(new Intervalo(LocalDateTime.of(2026, 12, 31, 23, 45),
+                LocalDateTime.of(2027, 1, 1, 0, 15)));
+        var janeiro = ativa.comHorario(new Intervalo(LocalDateTime.of(2027, 1, 1, 10, 0),
+                LocalDateTime.of(2027, 1, 1, 10, 0, 30)));
+        var fora = ativa.comHorario(new Intervalo(LocalDateTime.of(2027, 1, 2, 9, 0),
+                LocalDateTime.of(2027, 1, 2, 9, 30)));
+        var entrada = List.of(janeiro, fora, virada, janeiro.cancelar(), ativa);
+        var resumo = RelatoriosAgenda.resumoMensal(entrada, LocalDate.of(2026, 12, 31),
+                LocalDate.of(2027, 1, 1));
+        var dez = java.time.YearMonth.of(2026, 12);
+        var jan = java.time.YearMonth.of(2027, 1);
+        assertEquals(List.of(dez, jan), List.copyOf(resumo.keySet()));
+        assertEquals(new RelatoriosAgenda.ResumoMensal(1, 0, Duration.ofMinutes(30)), resumo.get(dez));
+        assertEquals(new RelatoriosAgenda.ResumoMensal(1, 1, Duration.ofSeconds(30)), resumo.get(jan));
+        assertFalse(resumo.toString().contains("privado"));
+        assertTrue(janeiro.ativa());
+        assertEquals(5, entrada.size());
+        assertThrows(UnsupportedOperationException.class, resumo::clear);
+    }
+
+    @Test void resumoMensalValidaPeriodoEPermiteMesSomenteCancelado() {
+        var cancelada = reserva("1", "ana", "Cliente A", 9, 100,
+                AgendaProfissionais.Estado.CANCELADA);
+        assertEquals(new RelatoriosAgenda.ResumoMensal(0, 1, Duration.ZERO),
+                RelatoriosAgenda.resumoMensal(List.of(cancelada), segunda, segunda)
+                        .get(java.time.YearMonth.from(segunda)));
+        assertTrue(RelatoriosAgenda.resumoMensal(List.of(cancelada), segunda.plusDays(1),
+                segunda.plusDays(1)).isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> RelatoriosAgenda.resumoMensal(
+                List.of(), segunda.plusDays(1), segunda));
+        assertThrows(NullPointerException.class, () -> RelatoriosAgenda.resumoMensal(
+                java.util.Arrays.asList(cancelada, null), segunda.plusDays(1), segunda.plusDays(1)));
+    }
+
     @Test void demandaSemanalPorDiaDaSemanaContaIniciosEIgnoraCanceladas() {
         var a = reserva("1", "ana", "Cliente A", 9, 100, AgendaProfissionais.Estado.CONFIRMADA);
         var b = reserva("2", "bia", "Cliente B", 10, 200, AgendaProfissionais.Estado.CONFIRMADA);
@@ -106,6 +177,27 @@ class RelatoriosAgendaTest {
         assertEquals(1, RelatoriosAgenda.csv(List.of()).split("\r\n").length);
     }
 
+    @Test void csvProtegeFormulasMesmoComEspacosIniciais() {
+        for (String cliente : List.of(" =1+1", "\u00a0+1", "\ufeff-1", "\n@A1",
+                "\tCliente", "\rCliente", "\nCliente")) {
+            var r = reserva("1", "ana", cliente, 9, 100, AgendaProfissionais.Estado.CONFIRMADA);
+            assertTrue(RelatoriosAgenda.csv(List.of(r)).contains("\"'" + cliente + "\""));
+            assertEquals(cliente, r.cliente());
+        }
+        var r = reserva("2", "ana", " Nome comum ", 9, 100, AgendaProfissionais.Estado.CONFIRMADA);
+        assertTrue(RelatoriosAgenda.csv(List.of(r)).contains("\" Nome comum \""));
+    }
+
+    @Test void csvRecusaControlesC0EC1InvalidosSemExporConteudo() {
+        for (char controle : new char[] {0, 8, 11, 12, 27, 31, 127, 128, 133, 159}) {
+            var r = reserva("1", "ana", "Cliente " + controle + " privado", 9, 100,
+                    AgendaProfissionais.Estado.CONFIRMADA);
+            var erro = assertThrows(IllegalArgumentException.class,
+                    () -> RelatoriosAgenda.csv(List.of(r)));
+            assertFalse(erro.getMessage().contains("privado"));
+        }
+    }
+
     @Test void calendarioIcsEscapaTextoENaoIncluiCanceladas() {
         var uma = reserva("1", "ana", "Maria,Silva;Teste\nNova",
                 9, 2500, AgendaProfissionais.Estado.CONFIRMADA);
@@ -121,6 +213,18 @@ class RelatoriosAgendaTest {
         assertTrue(ics.contains("UID:1@agenda-servicos"));
         assertFalse(ics.contains("UID:2@agenda-servicos"));
         assertTrue(ics.endsWith("END:VCALENDAR\r\n"));
+    }
+
+    @Test void calendarioPreservaQuebrasCrLfECrIsoladoSemInjetarPropriedades() {
+        var r = reserva("1", "ana", "Ficha\rLinha 2\r\nLinha 3\nLinha 4", 9,
+                100, AgendaProfissionais.Estado.CONFIRMADA);
+        String ics = RelatoriosAgenda.ics(List.of(r), "Agenda\rX-EXTRA:teste");
+        String desdobrado = ics.replace("\r\n ", "");
+        assertTrue(desdobrado.contains("X-WR-CALNAME:Agenda\\nX-EXTRA:teste\r\n"));
+        assertTrue(desdobrado.contains("DESCRIPTION:Cliente: Ficha\\nLinha 2\\nLinha 3\\nLinha 4"
+                + " | Profissional: ana\r\n"));
+        assertFalse(desdobrado.contains("\r\nX-EXTRA:"));
+        assertEquals("Ficha\rLinha 2\r\nLinha 3\nLinha 4", r.cliente());
     }
 
     @Test void calendarioRegistraMesmoInstanteUtcPorEventoSemAlterarHorariosLocais() {

@@ -2,6 +2,8 @@ package br.junior.agendamentos;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.Duration;
+import java.time.YearMonth;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -98,6 +100,84 @@ public final class RelatoriosAgenda {
         return Collections.unmodifiableMap(contagens);
     }
 
+    /** Agregado sem identificadores, por mês do início da reserva. */
+    public record ResumoMensal(long confirmadas, long canceladas, Duration duracaoConfirmada) {}
+
+    /**
+     * Conta os estados atuais e soma a duração exata das reservas ativas cujo
+     * início está no período inclusivo. Uma reserva que atravessa meses pertence
+     * inteiramente ao mês de início. Não mede ocupação efetiva nem histórico de
+     * cancelamentos; meses sem registros são omitidos.
+     */
+    public static Map<YearMonth, ResumoMensal> resumoMensal(
+            List<AgendaProfissionais.Reserva> reservas, LocalDate inicio, LocalDate fim) {
+        Objects.requireNonNull(reservas, "reservas");
+        Objects.requireNonNull(inicio, "inicio");
+        Objects.requireNonNull(fim, "fim");
+        if (fim.isBefore(inicio)) {
+            throw new IllegalArgumentException("periodo invertido");
+        }
+        Map<YearMonth, ResumoMensal> resultado = new TreeMap<>();
+        for (AgendaProfissionais.Reserva reserva : reservas) {
+            Objects.requireNonNull(reserva, "reserva");
+            LocalDate data = reserva.horario().inicio().toLocalDate();
+            if (data.isBefore(inicio) || data.isAfter(fim)) {
+                continue;
+            }
+            var parcial = reserva.ativa()
+                    ? new ResumoMensal(1, 0, reserva.horario().duracao())
+                    : new ResumoMensal(0, 1, Duration.ZERO);
+            resultado.merge(YearMonth.from(data), parcial, (a, b) -> new ResumoMensal(
+                    Math.addExact(a.confirmadas(), b.confirmadas()),
+                    Math.addExact(a.canceladas(), b.canceladas()),
+                    a.duracaoConfirmada().plus(b.duracaoConfirmada())));
+        }
+        return Collections.unmodifiableMap(resultado);
+    }
+
+    /** Carga agregada, sem profissionais, clientes ou horários individuais. */
+    public record CargaPeriodo(long reservas, Duration duracaoSomada,
+                               Duration tempoComReserva, Duration tempoSemReserva) {}
+
+    /**
+     * Recorta reservas ativas à janela semiaberta. A duração somada conta
+     * sobreposições de profissionais; a união conta cada instante apenas uma vez.
+     * O complemento representa ausência de reservas, não disponibilidade comercial:
+     * não consulta calendários de trabalho, folgas ou capacidade.
+     */
+    public static CargaPeriodo cargaNoPeriodo(List<AgendaProfissionais.Reserva> reservas,
+                                               Intervalo janela) {
+        Objects.requireNonNull(reservas, "reservas");
+        Objects.requireNonNull(janela, "janela");
+        List<Intervalo> recortes = new ArrayList<>();
+        Duration somada = Duration.ZERO;
+        for (var reserva : reservas) {
+            Objects.requireNonNull(reserva, "reserva");
+            if (!reserva.ativa()) continue;
+            var intersecao = reserva.horario().intersecao(janela);
+            if (intersecao.isPresent()) {
+                var recorte = intersecao.get();
+                recortes.add(recorte);
+                somada = somada.plus(recorte.duracao());
+            }
+        }
+        recortes.sort(Comparator.naturalOrder());
+        Duration uniao = Duration.ZERO;
+        LocalDateTime inicioBloco = null;
+        LocalDateTime fimBloco = null;
+        for (var recorte : recortes) {
+            if (inicioBloco == null || recorte.inicio().isAfter(fimBloco)) {
+                if (inicioBloco != null) uniao = uniao.plus(Duration.between(inicioBloco, fimBloco));
+                inicioBloco = recorte.inicio();
+                fimBloco = recorte.fim();
+            } else if (recorte.fim().isAfter(fimBloco)) {
+                fimBloco = recorte.fim();
+            }
+        }
+        if (inicioBloco != null) uniao = uniao.plus(Duration.between(inicioBloco, fimBloco));
+        return new CargaPeriodo(recortes.size(), somada, uniao, janela.duracao().minus(uniao));
+    }
+
     public static String csv(List<AgendaProfissionais.Reserva> reservas) {
         Objects.requireNonNull(reservas, "reservas");
         StringBuilder saida = new StringBuilder(CSV_HEADER).append("\r\n");
@@ -121,11 +201,28 @@ public final class RelatoriosAgenda {
      */
     private static String csvCampo(String valor) {
         validarUnicode(valor);
-        String seguro = valor;
-        if (!seguro.isEmpty() && "=+-@\t\r".indexOf(seguro.charAt(0)) >= 0) {
-            seguro = "'" + seguro;
+        for (int i = 0; i < valor.length(); i++) {
+            char c = valor.charAt(i);
+            if (Character.isISOControl(c) && c != '\t' && c != '\r' && c != '\n') {
+                throw new IllegalArgumentException("Caractere de controle não permitido em CSV");
+            }
         }
+        String seguro = protegerFormulaCsv(valor) ? "'" + valor : valor;
         return "\"" + seguro.replace("\"", "\"\"") + "\"";
+    }
+
+
+    // Spreadsheet importers may ignore whitespace or a leading byte-order mark.
+    private static boolean protegerFormulaCsv(String valor) {
+        for (int i = 0; i < valor.length();) {
+            int c = valor.codePointAt(i);
+            if ("=+-@\t\r\n".indexOf(c) >= 0) return true;
+            if (!Character.isWhitespace(c) && !Character.isSpaceChar(c) && c != 0xfeff) {
+                return false;
+            }
+            i += Character.charCount(c);
+        }
+        return false;
     }
 
     /**
@@ -235,7 +332,7 @@ public final class RelatoriosAgenda {
                 throw new IllegalArgumentException("Caractere de controle não permitido em iCalendar");
             }
         }
-        return valor.replace("\\", "\\\\").replace("\r", "")
+        return valor.replace("\\", "\\\\").replace("\r\n", "\n").replace("\r", "\n")
                 .replace("\n", "\\n").replace(",", "\\,").replace(";", "\\;");
     }
 
