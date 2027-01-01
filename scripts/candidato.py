@@ -1,6 +1,8 @@
 """Build an offline source candidate for internal validation, not a licensed release."""
 import argparse
 import hashlib
+import os
+import tempfile
 from pathlib import Path
 import zipfile
 
@@ -34,13 +36,23 @@ def generate(output):
     sources["SHA256SUMS"] = "".join(
         f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in sorted(sources.items())
     ).encode("utf-8")
-    with zipfile.ZipFile(output, "x") as archive:
-        for name, data in sorted(sources.items()):
-            entry = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
-            entry.create_system = 3
-            entry.external_attr = 0o100644 << 16
-            archive.writestr(entry, data)
-    return hashlib.sha256(output.read_bytes()).hexdigest()
+    # Complete the archive before exposing its name, never replacing a
+    # destination created by a concurrent writer.
+    output = Path(output)
+    with tempfile.TemporaryDirectory(prefix=".agenda-candidato-", dir=output.parent) as temporary:
+        staged = Path(temporary) / "candidate.zip"
+        flags = os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+        with os.fdopen(os.open(staged, flags, 0o600), "w+b") as target:
+            with zipfile.ZipFile(target, "w") as archive:
+                for name, data in sorted(sources.items()):
+                    entry = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+                    entry.create_system = 3
+                    entry.external_attr = 0o100644 << 16
+                    archive.writestr(entry, data)
+            target.seek(0)
+            digest = hashlib.sha256(target.read()).hexdigest()
+        os.link(staged, output)
+    return digest
 
 
 if __name__ == "__main__":

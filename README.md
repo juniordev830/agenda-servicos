@@ -33,7 +33,7 @@ flowchart TD
             reservas("Agenda por profissional<br/>AgendaProfissionais.java")
         end
         subgraph saidas["Relatórios e integração"]
-            relatorio("Indicadores, CSV e ICS<br/>RelatoriosAgenda.java")
+            relatorio("Indicadores, resumo mensal, carga, CSV e ICS<br/>RelatoriosAgenda.java")
             webhook("Confirmação por HTTP local<br/>WebhookAgendaLocal.java")
         end
 
@@ -75,6 +75,32 @@ permanece independente. A [agenda multiprofissional](src/main/java/br/junior/age
 consulta o catálogo e o calendário para validar reservas. A aplicação passa
 uma lista de reservas ao [exportador](src/main/java/br/junior/agendamentos/RelatoriosAgenda.java):
 essa etapa gera texto sem alterar a agenda.
+
+### Resumo mensal sem identificadores
+
+`RelatoriosAgenda.resumoMensal(agenda.listar(), inicio, fim)` recebe duas datas
+incluídas na consulta e retorna um mapa imutável ordenado por `YearMonth`.
+Cada mês informa contagens de confirmações/cancelamentos (estado atual) e
+`Duration` total exata das reservas confirmadas. A data de início atribui a
+reserva inteira ao mês, mesmo quando termina no mês seguinte; meses sem
+registros são omitidos. Não há identificação de clientes, profissionais,
+serviços ou valores. O resumo ainda pode revelar padrões de demanda e não
+constitui anonimização. Não altera a agenda, não mede utilização efetiva
+nem registra o instante de cancelamento. Intervalo invertido é recusado.
+
+### Carga agregada em uma janela
+
+`RelatoriosAgenda.cargaNoPeriodo(agenda.listar(), janela)` recorta as reservas
+confirmadas à janela semiaberta `[inicio, fim)` e informa quatro valores:
+quantidade de reservas intersectadas, soma das durações recortadas, tempo com
+ao menos uma reserva (união dos intervalos) e tempo sem reserva na janela.
+Por exemplo, duas reservas simultâneas de 30 minutos somam 60 minutos de
+carga, mas ocupam 30 minutos no relógio. Intervalos consecutivos não criam
+lacunas, cancelamentos não contam, e a precisão de `Duration` é preservada.
+A consulta não altera dados nem expõe identificadores, embora os agregados
+possam revelar padrões. O tempo sem reserva não implica disponibilidade:
+a função não consulta expediente, folgas ou capacidade de profissionais.
+O custo é O(n + k log k), com k reservas que intersectam a janela.
 
 ## Primeiros passos
 
@@ -278,6 +304,9 @@ não uma integração de produção. Veja a
 
 Consulte o [guia do candidato 0.1.0](docs/CANDIDATO.md) para gerar e verificar
 um ZIP reproduzível de fontes e executar um consumidor real com JDK 17.
+O pacote é preparado em diretório privado e publicado completo por link físico exclusivo,
+sem sobrescrever arquivos concorrentes. Use um diretório pai confiável em sistema de arquivos
+que suporte links físicos.
 O candidato não é uma distribuição comercial licenciada; os direitos autorais
 ainda precisam de definição antes de redistribuição.
 
@@ -296,7 +325,7 @@ O projeto usa JUnit 5 e GitHub Actions. Os testes cobrem validações, conflitos
 3. O controle de concorrência é sincronizado em cada instância de `AgendaProfissionais`; não substitui transações de banco de dados entre processos.
 4. Alterar um serviço não modifica preço ou duração de reservas já registradas. Bloqueios adicionados depois de reservas existentes não cancelam automaticamente esses agendamentos.
 5. O percentual de ocupação considera a duração do expediente configurado, sem descontar pausas extraordinárias. O relatório financeiro representa **receita prevista**, não pagamentos recebidos.
-6. O CSV e o ICS recusam caracteres Unicode incompletos nos campos que seriam codificados (inclusive o ID usado para gerar o UID de ocupação), sem modificar as reservas. O ICS também recusa controles ASCII proibidos pela RFC 5545, sem revelar o conteúdo inválido. A exportação de ocupação não lê o nome do cliente para gerar o texto. O CSV exportado é para planilhas; não é um formato de backup/importação. Evite exportar dados pessoais sem base legal e controle de acesso.
+6. O CSV e o ICS recusam caracteres Unicode incompletos nos campos que seriam codificados (inclusive o ID usado para gerar o UID de ocupação), sem modificar as reservas. O ICS também recusa controles ASCII proibidos pela RFC 5545, sem revelar o conteúdo inválido. O ICS preserva cada quebra textual CRLF, CR ou LF como `\n` escapado, sem criar propriedades adicionais. A exportação de ocupação não lê o nome do cliente para gerar o texto. O CSV também recusa controles C0/C1 (incluindo DEL), exceto tabulação, CR e LF; prefixa apóstrofo em células textuais com gatilhos de fórmula, inclusive após espaços iniciais e marca BOM, e em tabulação/quebra de linha inicial. Essa mitigação não substitui a importação como texto em planilhas que reinterpretam células. O CSV exportado é para planilhas; não é um formato de backup/importação. Evite exportar dados pessoais sem base legal e controle de acesso.
 
 O módulo original de agendamento simples continua em `AgendaService` e `Agendamento`, sem mudança de comportamento. Todos os exemplos usam dados fictícios.
 

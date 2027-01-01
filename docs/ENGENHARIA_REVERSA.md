@@ -18,7 +18,7 @@ Agendamento de serviços e disponibilidade de profissionais. Intervalo, Calendar
 | [src/main/java/br/junior/agendamentos/CalendarioTrabalho.java](../src/main/java/br/junior/agendamentos/CalendarioTrabalho.java) | Implementação | `CalendarioTrabalho`, `Expediente`, `validarDuracao`, `contem`, `minutos`, `definirExpediente`, `definirDiasUteis`, `expedientes`, `adicionarFeriado` |
 | [src/main/java/br/junior/agendamentos/CatalogoServicos.java](../src/main/java/br/junior/agendamentos/CatalogoServicos.java) | Implementação | `CatalogoServicos`, `cadastrar`, `atualizar`, `obter`, `ativo`, `desativar`, `ativar`, `listar`, `listarAtivos` |
 | [src/main/java/br/junior/agendamentos/Intervalo.java](../src/main/java/br/junior/agendamentos/Intervalo.java) | Implementação | `Intervalo`, `conflita`, `contem`, `intersecao`, `duracao`, `deslocar`, `compareTo` |
-| [src/main/java/br/junior/agendamentos/RelatoriosAgenda.java](../src/main/java/br/junior/agendamentos/RelatoriosAgenda.java) | Implementação | `RelatoriosAgenda`, `Indicadores`, `porProfissional`, `demandaDiaria`, `csv`, `csvCampo`, `ics`, `formatar`, `escaparIcs` |
+| [src/main/java/br/junior/agendamentos/RelatoriosAgenda.java](../src/main/java/br/junior/agendamentos/RelatoriosAgenda.java) | Implementação | `RelatoriosAgenda`, `Indicadores`, `porProfissional`, `demandaDiaria`, `resumoMensal`, `cargaNoPeriodo`, `csv`, `csvCampo`, `ics`, `formatar`, `escaparIcs` |
 | [src/main/java/br/junior/agendamentos/Servico.java](../src/main/java/br/junior/agendamentos/Servico.java) | Implementação | `Servico`, `minutos`, `comPreco`, `comDuracao` |
 
 ## Configuração e referências
